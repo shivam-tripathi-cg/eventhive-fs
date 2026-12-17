@@ -10,3 +10,14 @@ Campus event platform for Swaminarayan University.
 - `docs` - decisions and runbooks
 
 Rules: the database is the source of truth, every table has RLS, no secrets in this repo, free-plan limits respected.
+
+## Quick start
+See `docs/SETUP.md` for the full step-by-step guide (domain, email, Supabase, Cloudflare).
+
+```
+npm install
+cp .env.example .env
+npm run dev:admin
+```
+
+Checks run on every push: typecheck, unit tests, build.

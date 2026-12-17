@@ -1,0 +1,35 @@
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet } from '@tanstack/react-router';
+import { useAuth } from './auth';
+import { Loader } from './components/Loader';
+import { Shell } from './components/Shell';
+import { LoginPage } from './pages/Login';
+import { MfaPage } from './pages/Mfa';
+import { OverviewPage } from './pages/Overview';
+import { SecurityPage } from './pages/Security';
+import { SettingsPage } from './pages/Settings';
+
+function AppLayout() {
+  const { state } = useAuth();
+  if (state.status === 'loading') return <Loader text="Checking your session…" />;
+  if (state.status === 'signed_out' || state.status === 'not_staff') return <Navigate to="/login" />;
+  if (state.status === 'needs_mfa_enroll' || state.status === 'needs_mfa_verify') return <Navigate to="/mfa" />;
+  return <Shell />;
+}
+
+const rootRoute = createRootRoute({ component: () => <Outlet /> });
+const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage });
+const mfaRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mfa', component: MfaPage });
+const appRoute = createRoute({ getParentRoute: () => rootRoute, id: 'app', component: AppLayout });
+const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: OverviewPage });
+const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: '/settings', component: SettingsPage });
+const securityRoute = createRoute({ getParentRoute: () => appRoute, path: '/security', component: SecurityPage });
+
+const routeTree = rootRoute.addChildren([loginRoute, mfaRoute, appRoute.addChildren([overviewRoute, settingsRoute, securityRoute])]);
+
+export const router = createRouter({ routeTree });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

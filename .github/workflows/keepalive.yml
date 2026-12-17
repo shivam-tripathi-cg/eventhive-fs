@@ -1,0 +1,24 @@
+# Free Supabase projects pause after about a week without activity.
+# This pings each project every 3 days. Add the repository secrets listed in docs/SETUP.md.
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      DEV_URL: ${{ secrets.DEV_SUPABASE_URL }}
+      DEV_KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
+      PROD_URL: ${{ secrets.PROD_SUPABASE_URL }}
+      PROD_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Ping dev
+        if: env.DEV_URL != ''
+        run: |
+          curl -fsS -o /dev/null "$DEV_URL/rest/v1/" -H "apikey: $DEV_KEY"
+      - name: Ping prod
+        if: env.PROD_URL != ''
+        run: |
+          curl -fsS -o /dev/null "$PROD_URL/rest/v1/" -H "apikey: $PROD_KEY"
