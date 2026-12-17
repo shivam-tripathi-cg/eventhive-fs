@@ -1,0 +1,12 @@
+{
+  "name": "@eventhive/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css"
+  },
+  "scripts": { "typecheck": "tsc -p . --noEmit" },
+  "dependencies": { "@supabase/supabase-js": "^2.117.3" }
+}
