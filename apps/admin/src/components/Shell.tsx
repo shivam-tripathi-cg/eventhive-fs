@@ -1,25 +1,30 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import { LayoutDashboard, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import { GraduationCap, LayoutDashboard, ListChecks, LogOut, Settings, ShieldCheck, UserCheck } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Brand } from './Brand';
 
 const nav = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/settings', label: 'Site settings', icon: Settings },
-  { to: '/security', label: 'Security', icon: ShieldCheck },
+  { to: '/', label: 'Overview', icon: LayoutDashboard, perm: null },
+  { to: '/students', label: 'Students', icon: GraduationCap, perm: 'students.manage' },
+  { to: '/requests', label: 'Requests', icon: UserCheck, perm: 'students.manage' },
+  { to: '/lists', label: 'Programs & departments', icon: ListChecks, perm: 'students.manage' },
+  { to: '/settings', label: 'Site settings', icon: Settings, perm: 'content.manage' },
+  { to: '/security', label: 'Security', icon: ShieldCheck, perm: null },
 ] as const;
 
 export function Shell() {
   const { state, signOut } = useAuth();
   const email = state.status === 'ready' ? state.email : '';
   const role = state.status === 'ready' ? state.access.role : null;
+  const perms = state.status === 'ready' ? state.access.permissions : [];
+  const visibleNav = nav.filter((n) => n.perm === null || perms.includes(n.perm));
 
   return (
     <div className="min-h-screen md:flex">
       <aside className="md:w-64 md:min-h-screen bg-ink text-white p-5 flex md:flex-col gap-4 md:gap-8 items-center md:items-stretch justify-between">
         <Brand light />
         <nav className="flex md:flex-col gap-1 overflow-x-auto">
-          {nav.map(({ to, label, icon: Icon }) => (
+          {visibleNav.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}

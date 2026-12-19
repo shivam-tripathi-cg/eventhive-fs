@@ -44,6 +44,124 @@ export type Database = {
         Update: { value?: Json; is_public?: boolean; description?: string | null };
         Relationships: [];
       };
+      programs: {
+        Row: { id: string; name: string; sort: number; is_active: boolean; created_at: string };
+        Insert: { name: string; sort?: number; is_active?: boolean };
+        Update: { name?: string; sort?: number; is_active?: boolean };
+        Relationships: [];
+      };
+      departments: {
+        Row: { id: string; name: string; sort: number; is_active: boolean; created_at: string };
+        Insert: { name: string; sort?: number; is_active?: boolean };
+        Update: { name?: string; sort?: number; is_active?: boolean };
+        Relationships: [];
+      };
+      registry_people: {
+        Row: {
+          id: string;
+          gr_number: string;
+          kind: 'student' | 'faculty';
+          full_name: string;
+          date_of_birth: string;
+          gender: 'male' | 'female' | 'other';
+          program_id: string | null;
+          department_id: string;
+          email: string;
+          phone: string | null;
+          is_active: boolean;
+          claimed_by: string | null;
+          claimed_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          gr_number: string;
+          kind: 'student' | 'faculty';
+          full_name: string;
+          date_of_birth: string;
+          gender: 'male' | 'female' | 'other';
+          program_id?: string | null;
+          department_id: string;
+          email: string;
+          phone?: string | null;
+          is_active?: boolean;
+        };
+        Update: {
+          gr_number?: string;
+          kind?: 'student' | 'faculty';
+          full_name?: string;
+          date_of_birth?: string;
+          gender?: 'male' | 'female' | 'other';
+          program_id?: string | null;
+          department_id?: string;
+          email?: string;
+          phone?: string | null;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          user_id: string;
+          account_type: 'student' | 'faculty' | 'guest';
+          registry_id: string | null;
+          gr_number: string | null;
+          full_name: string;
+          email: string | null;
+          phone: string | null;
+          date_of_birth: string | null;
+          gender: 'male' | 'female' | 'other' | null;
+          program_name: string | null;
+          department_name: string | null;
+          organization: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: {
+          full_name?: string;
+          email?: string | null;
+          phone?: string | null;
+          date_of_birth?: string | null;
+          gender?: 'male' | 'female' | 'other' | null;
+          organization?: string | null;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
+      verification_requests: {
+        Row: {
+          id: string;
+          gr_number: string;
+          full_name: string;
+          email: string;
+          phone: string | null;
+          message: string | null;
+          status: 'open' | 'approved' | 'rejected';
+          handled_by: string | null;
+          handled_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: { status?: 'open' | 'approved' | 'rejected' };
+        Relationships: [];
+      };
+      profile_correction_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          message: string;
+          status: 'open' | 'resolved';
+          handled_by: string | null;
+          handled_at: string | null;
+          created_at: string;
+        };
+        Insert: { message: string };
+        Update: { status?: 'open' | 'resolved' };
+        Relationships: [];
+      };
       audit_log: {
         Row: { id: number; actor_id: string | null; action: string; entity: string; entity_id: string | null; details: Json; created_at: string };
         Insert: never;
