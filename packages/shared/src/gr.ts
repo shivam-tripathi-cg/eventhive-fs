@@ -1,8 +1,8 @@
-/** GR numbers are stored in capitals without spaces. Letters, digits, dot, underscore and dash are allowed. */
-export const GR_PATTERN = /^[A-Z0-9][A-Z0-9._-]{1,29}$/;
+/** A GR number is exactly 6 digits. Spaces typed by mistake are removed. */
+export const GR_PATTERN = /^[0-9]{6}$/;
 
 export function normalizeGr(input: string): string {
-  return input.trim().replace(/\s+/g, '').toUpperCase();
+  return input.trim().replace(/\s+/g, '');
 }
 
 export function isValidGr(input: string): boolean {
