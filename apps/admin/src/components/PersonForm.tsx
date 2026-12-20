@@ -92,7 +92,7 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
   });
 
   function validate(): string | null {
-    if (!isValidGr(d.gr_number)) return 'GR number must be 2 to 30 letters or digits (dot, dash and underscore allowed).';
+    if (!isValidGr(d.gr_number)) return 'GR number must be exactly 6 digits.';
     if (d.full_name.trim().length < 2) return 'Enter the full name.';
     if (!d.date_of_birth) return 'Enter the date of birth.';
     if (!d.gender) return 'Select the gender.';
@@ -139,8 +139,8 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <Field label="GR number" hint="Stored in capitals without spaces.">
-            <input className={inputCls} value={d.gr_number} onChange={(e) => set('gr_number', e.target.value)} disabled={claimed} autoFocus />
+          <Field label="GR number" hint="Exactly 6 digits.">
+            <input className={inputCls} inputMode="numeric" maxLength={10} value={d.gr_number} onChange={(e) => set('gr_number', e.target.value)} disabled={claimed} autoFocus />
           </Field>
           <Field label="Full name">
             <input className={inputCls} value={d.full_name} onChange={(e) => set('full_name', e.target.value)} />

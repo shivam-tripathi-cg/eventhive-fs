@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { ageFromDob, grLoginEmail, isValidGr, maskEmail, normalizeGr } from './gr';
 
 describe('GR helpers', () => {
-  it('normalises spacing and case', () => {
-    expect(normalizeGr('  su 001 ')).toBe('SU001');
+  it('removes spaces', () => {
+    expect(normalizeGr('  123 456 ')).toBe('123456');
   });
-  it('accepts normal GR numbers and rejects bad ones', () => {
-    expect(isValidGr('2025SU0123')).toBe(true);
-    expect(isValidGr('gr-12.3')).toBe(true);
-    expect(isValidGr('A')).toBe(false);
-    expect(isValidGr('A/B')).toBe(false);
+  it('accepts exactly six digits and nothing else', () => {
+    expect(isValidGr('123456')).toBe(true);
+    expect(isValidGr(' 123 456 ')).toBe(true);
+    expect(isValidGr('12345')).toBe(false);
+    expect(isValidGr('1234567')).toBe(false);
+    expect(isValidGr('AB1234')).toBe(false);
+    expect(isValidGr('12-456')).toBe(false);
     expect(isValidGr('')).toBe(false);
   });
   it('builds the internal login address', () => {
-    expect(grLoginEmail(' SU 001 ')).toBe('su001@students.eventhive-su.in');
+    expect(grLoginEmail(' 123 456 ')).toBe('123456@students.eventhive-su.in');
   });
   it('masks emails', () => {
     expect(maskEmail('asha@example.com')).toBe('a***@example.com');
