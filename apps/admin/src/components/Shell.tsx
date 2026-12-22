@@ -1,5 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import { GraduationCap, LayoutDashboard, ListChecks, LogOut, Settings, ShieldCheck, UserCheck } from 'lucide-react';
+import { GraduationCap, LayoutDashboard, ListChecks, LogOut, Settings, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Brand } from './Brand';
 
@@ -7,6 +7,7 @@ const nav = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, perm: null },
   { to: '/students', label: 'Students', icon: GraduationCap, perm: 'students.manage' },
   { to: '/requests', label: 'Requests', icon: UserCheck, perm: 'students.manage' },
+  { to: '/users', label: 'Users', icon: Users, perm: 'users.manage' },
   { to: '/lists', label: 'Programs & departments', icon: ListChecks, perm: 'students.manage' },
   { to: '/settings', label: 'Site settings', icon: Settings, perm: 'content.manage' },
   { to: '/security', label: 'Security', icon: ShieldCheck, perm: null },

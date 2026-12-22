@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": [] },
+  "include": ["account/rules.ts", "account/mail.ts", "account/handlers.ts", "account/handlers.test.ts"]
+}

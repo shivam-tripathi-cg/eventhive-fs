@@ -26,6 +26,31 @@
 Sign up: GR number -> code emailed to the registry email -> choose password. Log in: GR number + password (no code each time).
 Codes are used only for sign up and password reset.
 
-## Still to build (Phase 2b)
-Edge Functions for sign-up (GR check, one-time code by email, create account), password reset, "request verification",
-guest sign-up, and the user-site sign-up / login / profile pages.
+## Phase 2b: how sign-up, reset and blocking work
+One Edge Function, `account` (`supabase/functions/account`), handles seven actions: `signup-start`, `signup-finish`, `reset-start`,
+`reset-finish`, `request-verification`, `guest-start`, `guest-finish`. It is one function on purpose: fewer cold starts, one deploy.
+`verify_jwt` is **off** because visitors are not logged in yet; the function protects itself instead.
+
+Every request must:
+1. Pass **Turnstile** (a token works once; the website asks for a new one after every call).
+2. Stay inside rate limits (`rate_limits` table): 100 requests per 10 minutes per address (generous, because a campus Wi-Fi shares one
+   address), 5 code emails per person per hour, 20 code attempts per person per hour, 3 verification requests per GR per day,
+   and 280 emails a day overall (Brevo free plan allows 300).
+
+One-time codes: 6 digits, stored only as a keyed hash (HMAC with the `OTP_PEPPER` secret), valid 10 minutes, 5 wrong tries then locked,
+one new code per 60 seconds, used once. They live in `signup_codes`, which browsers can never read.
+
+Privacy: password reset and guest sign-up give the **same reply** whether or not the account exists, and send the email after replying.
+Student sign-up does say when a GR number is not listed (that is needed to offer "ask to be added"); captcha and limits slow down guessing.
+
+Blocking: `profiles.blocked_at` is the admin's block, `profiles.is_active` follows the registry. A database trigger bans the login
+(`auth.users.banned_until`) and deletes the sessions when either one stops the person. Admins use the `set_account_blocked()` function
+(needs `users.manage` + 2-step; never for staff or yourself). A guest's email and `is_active` cannot be edited directly.
+
+Passwords: at least 10 characters, at most 72, not common, not containing the GR number or email name. The same rules file
+(`supabase/functions/account/rules.ts`) is used by the website and the server; the server is the one that enforces them.
+After a reset, every device is logged out.
+
+## Browser checks
+`tests/browser/phase2b.py` runs the real built sites in Chromium with a fake Supabase and fake Turnstile (no real emails, no real data).
+See the top of that file for the commands. Run it before every release; it is not part of CI yet.
