@@ -116,18 +116,19 @@ export type Database = {
           department_name: string | null;
           organization: string | null;
           is_active: boolean;
+          blocked_at: string | null;
+          blocked_by: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: never;
+        // email and is_active are locked in the database; blocking goes through set_account_blocked().
         Update: {
           full_name?: string;
-          email?: string | null;
           phone?: string | null;
           date_of_birth?: string | null;
           gender?: 'male' | 'female' | 'other' | null;
           organization?: string | null;
-          is_active?: boolean;
         };
         Relationships: [];
       };
@@ -173,6 +174,7 @@ export type Database = {
     Functions: {
       my_admin_access: { Args: Record<PropertyKey, never>; Returns: Json };
       transfer_super_admin: { Args: { new_super_admin: string }; Returns: undefined };
+      set_account_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

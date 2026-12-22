@@ -7,6 +7,8 @@ Campus event platform for Swaminarayan University.
 - `packages/shared` - shared UI and types
 - `supabase/migrations` - every database change, numbered, applied to dev first and to prod only after approval
 - `supabase/tests` - SQL tests for security rules (run on dev only)
+- `supabase/functions` - Edge Functions (`account`: sign-up, reset, verification requests)
+- `tests/browser` - browser checks with a fake backend (see the top of the file)
 - `docs` - decisions and runbooks
 
 Rules: the database is the source of truth, every table has RLS, no secrets in this repo, free-plan limits respected.

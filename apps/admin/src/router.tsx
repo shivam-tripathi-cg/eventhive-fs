@@ -10,6 +10,7 @@ import { RequestsPage } from './pages/Requests';
 import { StudentsPage } from './pages/Students';
 import { SecurityPage } from './pages/Security';
 import { SettingsPage } from './pages/Settings';
+import { UsersPage } from './pages/Users';
 
 function AppLayout() {
   const { state } = useAuth();
@@ -28,9 +29,10 @@ const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: '/sett
 const studentsRoute = createRoute({ getParentRoute: () => appRoute, path: '/students', component: StudentsPage });
 const listsRoute = createRoute({ getParentRoute: () => appRoute, path: '/lists', component: ListsPage });
 const requestsRoute = createRoute({ getParentRoute: () => appRoute, path: '/requests', component: RequestsPage });
+const usersRoute = createRoute({ getParentRoute: () => appRoute, path: '/users', component: UsersPage });
 const securityRoute = createRoute({ getParentRoute: () => appRoute, path: '/security', component: SecurityPage });
 
-const routeTree = rootRoute.addChildren([loginRoute, mfaRoute, appRoute.addChildren([overviewRoute, studentsRoute, listsRoute, requestsRoute, settingsRoute, securityRoute])]);
+const routeTree = rootRoute.addChildren([loginRoute, mfaRoute, appRoute.addChildren([overviewRoute, studentsRoute, listsRoute, requestsRoute, usersRoute, settingsRoute, securityRoute])]);
 
 export const router = createRouter({ routeTree });
 

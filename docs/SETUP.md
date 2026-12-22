@@ -66,3 +66,16 @@ npm run dev:admin        # http://localhost:5174
 npm run dev:web          # http://localhost:5173
 npm test
 ```
+
+## 8. Sign-up function settings (Phase 2b)
+Do these once on the dev project, and again on prod when it is approved.
+1. Supabase > Edge Functions > Secrets: `BREVO_API_KEY` (the Brevo **API** key), `TURNSTILE_SECRET_KEY`, `OTP_PEPPER` (a long random text, made once and never changed:
+   changing it invalidates codes that are in flight). Never paste these in chat or the repo. The function also reads `SUPABASE_URL` and the secret key, which Supabase sets by itself.
+2. Brevo > Security > **Authorised IPs**: make sure blocking of unknown IP addresses is **off** for API keys. Supabase functions do not have a fixed address,
+   so with blocking on, every email fails with "unrecognised IP address".
+3. Supabase > Authentication > Sign In / Providers > Email: set **Minimum password length** to 10, so even the "change password" button cannot be used to set a short password.
+4. Supabase > Authentication > Rate Limits: the password login limit is per address, and a whole campus shares one address. Raise "Rate limit for sign-ups and sign-ins"
+   (and token refreshes) before a big event. Test it in the Phase 6 load test.
+5. Cloudflare > Workers > eventhive-web > Settings > Variables and Secrets (build): `VITE_TURNSTILE_SITE_KEY` = the Turnstile **site** key (public). Redeploy after adding it.
+   The Turnstile widget lists only the live domains, so the sign-up pages will not show the check on `localhost`.
+6. Deploy the function from the Claude chat (it asks for approval), or with the Supabase CLI: `supabase functions deploy account --no-verify-jwt`.
