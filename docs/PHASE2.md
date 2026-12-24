@@ -1,7 +1,7 @@
 # Phase 2 design notes
 
 ## Who can sign up
-- **Students and faculty** are added by admin in *Students* (GR number, name, date of birth, gender, program, department, email).
+- **Students and faculty** are added by admin in *Students* (GR number, name, date of birth, gender, program, email).
   They are data, not accounts. Signing up claims a row. One GR number = one account (database enforced).
 - **Guests** enter their own details (name, email, phone, date of birth, gender) and verify their email. No college/organization.
 - Profiles are read-only for the user. Students/faculty details always come from the registry; a change in the registry
@@ -17,7 +17,7 @@
 
 ## Rules enforced in the database
 - Only an admin with `students.manage` and 2-step login can read or change the registry.
-- A student needs a program; faculty do not. A department is always required.
+- A student needs a program; faculty do not.
 - GR numbers: exactly 6 digits (numbers only). Spaces are removed. Duplicates refused.
 - Admins cannot set `claimed_by` (only the server can, at sign-up).
 - Signed-in users only have the table rights they need. New tables are private until a migration grants access.
@@ -27,8 +27,8 @@ Sign up: GR number -> code emailed to the registry email -> choose password. Log
 Codes are used only for sign up and password reset.
 
 ## Phase 2b: how sign-up, reset and blocking work
-One Edge Function, `account` (`supabase/functions/account`), handles seven actions: `signup-start`, `signup-finish`, `reset-start`,
-`reset-finish`, `request-verification`, `guest-start`, `guest-finish`. It is one function on purpose: fewer cold starts, one deploy.
+One Edge Function, `account` (`supabase/functions/account`), handles ten actions: `gr-check`, `signup-start`, `signup-finish`,
+`new-start`, `new-finish`, `reset-start`, `reset-finish`, `request-verification`, `guest-start`, `guest-finish`. It is one function on purpose: fewer cold starts, one deploy.
 `verify_jwt` is **off** because visitors are not logged in yet; the function protects itself instead.
 
 Every request must:
@@ -50,6 +50,23 @@ Blocking: `profiles.blocked_at` is the admin's block, `profiles.is_active` follo
 Passwords: at least 10 characters, at most 72, not common, not containing the GR number or email name. The same rules file
 (`supabase/functions/account/rules.ts`) is used by the website and the server; the server is the one that enforces them.
 After a reset, every device is logged out.
+
+## Log in, sign up and "not on the list" (change of 2026-12-22)
+The log-in page asks for the GR number (or a guest's email) first. The `gr-check` action looks the GR up and says what to do:
+- **Has an account** -> ask for the password.
+- **On the university list, no account yet** -> a one-time code is emailed to the email on record, then the person sets a password (no extra step).
+- **Not on the list** -> the create-account page opens by itself (`/create-account?gr=...`). The person gives student or faculty, name, email,
+  phone, date of birth (the age is shown), gender and, for students, the program. The email is confirmed with a code (`new-start` / `new-finish`).
+  Their profile shows that the details were entered by themselves. Admins see these accounts marked "Self-entered details" in Users, and can
+  edit them or remove them (for example when someone used another person's GR number). The registry refuses to add a GR number while a
+  self-entered account still uses it, so the admin decides first. Phase 4 decides what such accounts may register for.
+
+Departments are gone everywhere (database, admin and website). Programs stay, managed by admins, and active programs are readable by visitors
+(only id, name and order) so the create-account page can list them.
+
+Emails: every email a person types is checked for a proper shape (letters-only ending, no double dots, no spaces) and the domain must have mail
+servers (DNS lookup through Cloudflare, remembered for an hour). If not, the page says "This email is not valid" and sends nothing. A DNS outage
+never blocks sign-up. Whether the mailbox itself exists cannot be known without sending.
 
 ## Browser checks
 `tests/browser/phase2b.py` runs the real built sites in Chromium with a fake Supabase and fake Turnstile (no real emails, no real data).

@@ -32,3 +32,18 @@ export function usePublicSettings() {
     },
   });
 }
+
+export interface ProgramOption { id: string; name: string }
+
+/** The list of programs a person can pick from. Admins manage it; visitors can read the active ones. */
+export function usePrograms() {
+  return useQuery({
+    queryKey: ['programs'],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<ProgramOption[]> => {
+      const { data, error } = await supabase.from('programs').select('id, name').order('sort').order('name');
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}

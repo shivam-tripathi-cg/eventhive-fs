@@ -4,7 +4,7 @@ do $$
 declare
   u_uadm uuid := gen_random_uuid(); u_plain uuid := gen_random_uuid(); u_super uuid := gen_random_uuid();
   u_stud uuid := gen_random_uuid(); u_stud2 uuid := gen_random_uuid(); u_guest uuid := gen_random_uuid();
-  v_prog uuid; v_dept uuid; v_reg uuid;
+  v_prog uuid; v_reg uuid;
   res text := ''; n int; t text; b boolean; f text;
 begin
   insert into auth.users (id,email,aud,role) values
@@ -17,11 +17,10 @@ begin
   insert into public.admin_staff (user_id,role,permissions) values
     (u_super,'super_admin','{}'),(u_uadm,'admin','{users.manage}'),(u_plain,'admin','{}');
   select id into v_prog from public.programs limit 1;
-  select id into v_dept from public.departments limit 1;
-  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,department_id,email)
-    values ('990001','student','Test One','2005-01-01','male',v_prog,v_dept,'one@t.test') returning id into v_reg;
-  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,department_id,email,is_active)
-    values ('990002','student','Test Two','2005-01-01','female',v_prog,v_dept,'two@t.test',false);
+  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,email)
+    values ('990001','student','Test One','2005-01-01','male',v_prog,'one@t.test') returning id into v_reg;
+  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,email,is_active)
+    values ('990002','student','Test Two','2005-01-01','female',v_prog,'two@t.test',false);
 
   -- A: browsers cannot touch server-only things
   set local role anon;
@@ -40,10 +39,12 @@ begin
     $q$select public.create_guest_profile(auth.uid(),'A B','a@b.co','9999999999','2000-01-01','male')$q$,
     $q$select public.submit_verification_request('990009','A B','a@b.co',null,null)$q$,
     $q$select public.server_find_account('a@b.co')$q$, $q$select public.server_revoke_sessions(auth.uid())$q$,
-    $q$select public.set_account_blocked(gen_random_uuid(), true)$q$] loop
+    $q$select public.set_account_blocked(gen_random_uuid(), true)$q$,
+    $q$select public.create_unlisted_profile(auth.uid(),'990777','student','A B','a@b.co','9999999999','2000-01-01','male',null)$q$,
+    $q$select public.remove_unlisted_account(gen_random_uuid())$q$] loop
     begin execute f; res := res || 'A5 FAIL ' || f || E'\n'; exception when insufficient_privilege then n := n + 1; end;
   end loop;
-  res := res || format('A5 normal user refused on %s of 8 functions (expect 8)%s', n, E'\n');
+  res := res || format('A5 normal user refused on %s of 10 functions (expect 10)%s', n, E'\n');
   reset role;
 
   -- B: codes and limits (as the server)
@@ -61,8 +62,8 @@ begin
 
   -- C: registry signup
   perform public.complete_registry_signup(u_stud,'990001');
-  select account_type||'|'||gr_number||'|'||full_name||'|'||email||'|'||(program_name is not null)::text into t from public.profiles where user_id=u_stud;
-  res := res || format('C1 profile=%s (expect student|990001|Test One|one@t.test|true)%s', t, E'\n');
+  select account_type||'|'||gr_number||'|'||full_name||'|'||email||'|'||(program_name is not null)::text||'|'||(registry_id is not null)::text into t from public.profiles where user_id=u_stud;
+  res := res || format('C1 profile=%s (expect student|990001|Test One|one@t.test|true|true)%s', t, E'\n');
   select (claimed_by = u_stud)::text into t from public.registry_people where id=v_reg;
   res := res || format('C2 registry claimed=%s (expect true)%s', t, E'\n');
   begin perform public.complete_registry_signup(u_stud2,'990001'); res := res || E'C3 FAIL\n'; exception when others then res := res || format('C3 ok second claim refused (%s)%s', sqlerrm, E'\n'); end;

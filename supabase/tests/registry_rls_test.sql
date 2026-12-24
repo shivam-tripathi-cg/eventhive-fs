@@ -4,7 +4,7 @@ do $$
 declare
   u_stud uuid := gen_random_uuid(); u_plain uuid := gen_random_uuid(); u_uadm uuid := gen_random_uuid();
   u_user uuid := gen_random_uuid(); u_guest uuid := gen_random_uuid(); u_super uuid := gen_random_uuid();
-  v_prog uuid; v_dept uuid; v_reg uuid; v_reg2 uuid; v_corr uuid;
+  v_prog uuid; v_reg uuid; v_reg2 uuid; v_corr uuid;
   res text := ''; n int; t text;
 begin
   insert into auth.users (id,email,aud,role) values
@@ -18,7 +18,6 @@ begin
   insert into public.admin_staff (user_id,role,permissions) values
     (u_super,'super_admin','{}'),(u_stud,'admin','{students.manage}'),(u_plain,'admin','{}'),(u_uadm,'admin','{users.manage}');
   select id into v_prog from public.programs where name='B.Tech CSE';
-  select id into v_dept from public.departments where name='Computer Science & Engineering';
 
   set local role anon;
   begin perform 1 from public.registry_people; res := res || E'R1a FAIL\n'; exception when insufficient_privilege then res := res || E'R1a ok anon blocked from registry\n'; end;
@@ -30,7 +29,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub',u_user,'role','authenticated','aal','aal1')::text, true);
   perform set_config('request.jwt.claim.sub', u_user::text, true);
   set local role authenticated;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,department_id,email) values ('X1','student','Test User','2005-01-01','male',v_prog,v_dept,'a@b.co'); res := res || E'R2a FAIL\n'; exception when insufficient_privilege then res := res || E'R2a ok user cannot add to registry\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,email) values ('X1','student','Test User','2005-01-01','male',v_prog,'a@b.co'); res := res || E'R2a FAIL\n'; exception when insufficient_privilege then res := res || E'R2a ok user cannot add to registry\n'; end;
   begin insert into public.verification_requests(gr_number,full_name,email) values ('X1','T','a@b.co'); res := res || E'R2b FAIL\n'; exception when insufficient_privilege then res := res || E'R2b ok verification requests only via server\n'; end;
   begin insert into public.audit_log(actor_id,action,entity) values (u_user,'FAKE','x'); res := res || E'R2c FAIL\n'; exception when insufficient_privilege then res := res || E'R2c ok audit log is write-protected\n'; end;
   begin delete from public.audit_log; res := res || E'R2d FAIL\n'; exception when insufficient_privilege then res := res || E'R2d ok audit log cannot be deleted\n'; end;
@@ -39,25 +38,25 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub',u_stud,'role','authenticated','aal','aal2')::text, true);
   perform set_config('request.jwt.claim.sub', u_stud::text, true);
   set local role authenticated;
-  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,department_id,email,phone)
-    values (' 123 456 ','student','  Asha Patel ','2005-03-04','female',v_prog,v_dept,'  Asha@Example.COM ','  ') returning id into v_reg;
+  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,email,phone)
+    values (' 123 456 ','student','  Asha Patel ','2005-03-04','female',v_prog,'  Asha@Example.COM ','  ') returning id into v_reg;
   select gr_number||'|'||email||'|'||coalesce(phone,'null')||'|'||full_name into t from public.registry_people where id=v_reg;
   res := res || format('R5a normalised = %s (expect 123456|asha@example.com|null|Asha Patel)%s', t, E'\n');
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,department_id,email) values ('123456','student','Dup','2005-01-01','male',v_prog,v_dept,'d@e.fg'); res := res || E'R5b FAIL\n'; exception when unique_violation then res := res || E'R5b ok duplicate GR refused\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('123457','student','No Program','2005-01-01','male',v_dept,'d@e.fg'); res := res || E'R5c FAIL\n'; exception when check_violation then res := res || E'R5c ok student needs a program\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('12345','faculty','Bad Gr','1980-01-01','male',v_dept,'d@e.fg'); res := res || E'R5d FAIL\n'; exception when check_violation then res := res || E'R5d ok 5-digit GR refused\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('AB1234','faculty','Letters','1980-01-01','male',v_dept,'d@e.fg'); res := res || E'R5j FAIL\n'; exception when check_violation then res := res || E'R5j ok GR with letters refused\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('1234567','faculty','Seven','1980-01-01','male',v_dept,'d@e.fg'); res := res || E'R5k FAIL\n'; exception when check_violation then res := res || E'R5k ok 7-digit GR refused\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('123458','faculty','Future Baby','2999-01-01','male',v_dept,'d@e.fg'); res := res || E'R5e FAIL\n'; exception when others then res := res || E'R5e ok future date of birth refused\n'; end;
-  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('123459','faculty','Bad Mail','1980-01-01','male',v_dept,'not-an-email'); res := res || E'R5f FAIL\n'; exception when check_violation then res := res || E'R5f ok bad email refused\n'; end;
-  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,department_id,email) values ('123460','faculty','Prof Rao','1975-05-05','male',v_dept,'rao@example.com') returning id into v_reg2;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,program_id,email) values ('123456','student','Dup','2005-01-01','male',v_prog,'d@e.fg'); res := res || E'R5b FAIL\n'; exception when unique_violation then res := res || E'R5b ok duplicate GR refused\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('123457','student','No Program','2005-01-01','male','d@e.fg'); res := res || E'R5c FAIL\n'; exception when check_violation then res := res || E'R5c ok student needs a program\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('12345','faculty','Bad Gr','1980-01-01','male','d@e.fg'); res := res || E'R5d FAIL\n'; exception when check_violation then res := res || E'R5d ok 5-digit GR refused\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('AB1234','faculty','Letters','1980-01-01','male','d@e.fg'); res := res || E'R5j FAIL\n'; exception when check_violation then res := res || E'R5j ok GR with letters refused\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('1234567','faculty','Seven','1980-01-01','male','d@e.fg'); res := res || E'R5k FAIL\n'; exception when check_violation then res := res || E'R5k ok 7-digit GR refused\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('123458','faculty','Future Baby','2999-01-01','male','d@e.fg'); res := res || E'R5e FAIL\n'; exception when others then res := res || E'R5e ok future date of birth refused\n'; end;
+  begin insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('123459','faculty','Bad Mail','1980-01-01','male','not-an-email'); res := res || E'R5f FAIL\n'; exception when check_violation then res := res || E'R5f ok bad email refused\n'; end;
+  insert into public.registry_people(gr_number,kind,full_name,date_of_birth,gender,email) values ('123460','faculty','Prof Rao','1975-05-05','male','rao@example.com') returning id into v_reg2;
   begin update public.registry_people set claimed_by = u_user where id = v_reg; res := res || E'R5h FAIL\n'; exception when insufficient_privilege then res := res || E'R5h ok admin cannot set claimed_by\n'; end;
   begin update public.registry_people set created_by = u_user where id = v_reg; res := res || E'R5i FAIL\n'; exception when insufficient_privilege then res := res || E'R5i ok admin cannot rewrite created_by\n'; end;
   reset role;
 
   update public.registry_people set claimed_by = u_user, claimed_at = now() where id = v_reg;
-  insert into public.profiles (user_id,account_type,registry_id,gr_number,full_name,email,date_of_birth,gender,program_name,department_name)
-    values (u_user,'student',v_reg,'123456','Asha Patel','asha@example.com','2005-03-04','female','B.Tech CSE','Computer Science & Engineering');
+  insert into public.profiles (user_id,account_type,registry_id,gr_number,full_name,email,date_of_birth,gender,program_name)
+    values (u_user,'student',v_reg,'123456','Asha Patel','asha@example.com','2005-03-04','female','B.Tech CSE');
   insert into public.profiles (user_id,account_type,full_name,email,organization) values (u_guest,'guest','Guest One','guest@example.com','Other College');
   perform set_config('request.jwt.claims', json_build_object('sub',u_stud,'role','authenticated','aal','aal2')::text, true);
   perform set_config('request.jwt.claim.sub', u_stud::text, true);

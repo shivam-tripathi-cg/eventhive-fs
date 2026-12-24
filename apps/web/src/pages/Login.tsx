@@ -1,30 +1,33 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, Mail } from 'lucide-react';
-import { grLoginEmail, isValidEmail, isValidGr, normalizeEmail } from '@eventhive/shared';
+import { ArrowRight } from 'lucide-react';
+import { grLoginEmail } from '@eventhive/shared';
+import { callAccount } from '../account';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
-import { Alert, AuthShell, Field, PasswordField, inputCls, linkCls, primaryBtn } from '../components/ui';
+import { useSignInThenProfile } from '../hooks';
+import { CodeForm } from '../components/CodeForm';
+import { GrStep, type GrOutcome } from '../components/GrStep';
+import { Alert, AuthShell, PasswordField, linkCls, primaryBtn } from '../components/ui';
 
-export function LoginPage() {
+type Step =
+  | { name: 'who' }
+  | { name: 'password'; loginEmail: string; label: string }
+  | { name: 'code'; gr: string; masked: string; wait: number };
+
+function PasswordStep({ loginEmail, label, onBack }: { loginEmail: string; label: string; onBack: () => void }) {
   const navigate = useNavigate();
-  const { status, profile, profileLoading } = useSession();
-  const [identifier, setIdentifier] = useState('');
+  const { profileLoading } = useSession();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (status === 'in' && profile) return <Navigate to="/profile" />;
-
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const gr = isValidGr(identifier);
-    const email = normalizeEmail(identifier);
-    if (!gr && !isValidEmail(email)) return setError('Enter your 6-digit GR number. Guests can use their email.');
     setBusy(true);
     setError(null);
-    const { data, error: err } = await supabase.auth.signInWithPassword({ email: gr ? grLoginEmail(identifier) : email, password });
+    const { data, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     if (err) {
       setBusy(false);
       if (err.code === 'user_banned') return setError('This account has been disabled. Please contact support.');
@@ -43,21 +46,60 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Welcome back" subtitle="Log in to book passes and see your registrations.">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        {error && <Alert kind="error">{error}</Alert>}
-        <Field icon={Mail} label="GR number or email" hint="Students and faculty: use your 6-digit GR number. Guests: use your email.">
-          <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} className={inputCls} autoComplete="username" inputMode="text" required />
-        </Field>
-        <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
-        <button type="submit" disabled={busy || profileLoading} className={primaryBtn}>
-          {busy ? 'Please wait…' : 'Log in'} <ArrowRight className="w-4 h-4" />
-        </button>
-      </form>
-      <div className="flex flex-wrap justify-between gap-2 text-xs">
-        <Link to="/forgot-password" className={linkCls}>Forgot password?</Link>
-        <span className="text-neutral-500">New here? <Link to="/signup" className={linkCls}>Create an account</Link></span>
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <div className="flex items-center justify-between rounded-xl bg-paper border border-line px-3 py-2 text-sm">
+        <span className="font-semibold break-all">{label}</span>
+        <button type="button" className={`${linkCls} text-xs`} onClick={onBack}>Change</button>
       </div>
+      {error && <Alert kind="error">{error}</Alert>}
+      <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+      <button type="submit" disabled={busy || profileLoading} className={primaryBtn}>
+        {busy ? 'Please wait…' : 'Log in'} <ArrowRight className="w-4 h-4" />
+      </button>
+      <Link to="/forgot-password" className={`${linkCls} text-xs block`}>Forgot password?</Link>
+    </form>
+  );
+}
+
+export function LoginPage() {
+  const navigate = useNavigate();
+  const { status, profile } = useSession();
+  const signIn = useSignInThenProfile();
+  const [step, setStep] = useState<Step>({ name: 'who' });
+
+  if (status === 'in' && profile) return <Navigate to="/profile" />;
+
+  function onOutcome(o: GrOutcome) {
+    if (o.kind === 'account') setStep({ name: 'password', loginEmail: grLoginEmail(o.gr), label: `GR number ${o.gr}` });
+    else if (o.kind === 'email') setStep({ name: 'password', loginEmail: o.email, label: o.email });
+    else if (o.kind === 'code') setStep({ name: 'code', gr: o.gr, masked: o.masked, wait: o.wait });
+    // Not on the university list: open the create-account page with the GR number filled in.
+    else void navigate({ to: '/create-account', search: { gr: o.gr } });
+  }
+
+  const subtitle = step.name === 'code' ? 'You are on the university list. Finish creating your account.' : 'Log in to book passes and see your registrations.';
+
+  return (
+    <AuthShell title={step.name === 'code' ? 'Create your account' : 'Welcome back'} subtitle={subtitle}>
+      {step.name === 'who' && <GrStep allowEmail onOutcome={onOutcome} />}
+      {step.name === 'password' && <PasswordStep loginEmail={step.loginEmail} label={step.label} onBack={() => setStep({ name: 'who' })} />}
+      {step.name === 'code' && (
+        <CodeForm
+          notice={<>We sent a 6-digit code to <b>{step.masked}</b>. It works for 10 minutes.</>}
+          about={{ gr: step.gr }}
+          initialWait={step.wait}
+          finish={({ code, password, captcha }) => callAccount('signup-finish', { gr: step.gr, code, password }, captcha)}
+          resend={(captcha) => callAccount('signup-start', { gr: step.gr }, captcha)}
+          backLabel="Change GR number"
+          onBack={() => setStep({ name: 'who' })}
+          onDone={(password) => signIn(grLoginEmail(step.gr), password)}
+        />
+      )}
+      {step.name === 'who' && (
+        <p className="text-xs text-neutral-500 text-center">
+          Guest and no GR number? <Link to="/guest-signup" className={linkCls}>Create a guest account</Link>
+        </p>
+      )}
     </AuthShell>
   );
 }

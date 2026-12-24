@@ -5,18 +5,21 @@ import { formatIST, isValidDob, isValidName, isValidPhone } from '@eventhive/sha
 import { Loader } from '../components/Loader';
 import { Chip, ErrorNote, Field, Modal, PageHeader, ghostBtn, inputCls, primaryBtn, selectCls } from '../components/ui';
 import { supabase } from '../supabase';
-import { friendlyError, useHasPermission } from '../lib';
+import { friendlyError, useHasPermission, usePrograms } from '../lib';
 
 interface Account {
-  user_id: string; account_type: 'student' | 'faculty' | 'guest'; gr_number: string | null; full_name: string; email: string | null;
+  user_id: string; account_type: 'student' | 'faculty' | 'guest'; registry_id: string | null; gr_number: string | null; full_name: string; email: string | null;
+  program_name: string | null;
   phone: string | null; date_of_birth: string | null; gender: 'male' | 'female' | 'other' | null;
   is_active: boolean; blocked_at: string | null; created_at: string;
 }
 interface Correction { id: string; user_id: string; message: string; status: 'open' | 'resolved'; created_at: string }
 
-const COLUMNS = 'user_id, account_type, gr_number, full_name, email, phone, date_of_birth, gender, is_active, blocked_at, created_at';
+const COLUMNS = 'user_id, account_type, registry_id, gr_number, program_name, full_name, email, phone, date_of_birth, gender, is_active, blocked_at, created_at';
 const dangerBtn = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold disabled:opacity-50';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A student or faculty account whose GR number is not on the university list: the person typed their own details. */
+const isUnlisted = (a: Account) => a.account_type !== 'guest' && a.registry_id === null;
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -26,6 +29,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 
 function StatusChip({ a }: { a: Account }) {
   if (a.blocked_at) return <Chip tone="red">Blocked</Chip>;
+  if (isUnlisted(a)) return <Chip tone="amber">Self-entered details</Chip>;
   if (!a.is_active) return <Chip tone="amber">Inactive in university list</Chip>;
   return <Chip tone="green">Active</Chip>;
 }
@@ -65,14 +69,49 @@ function BlockDialog({ account, onClose }: { account: Account; onClose: () => vo
   );
 }
 
-function GuestEditDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+function RemoveDialog({ account, onClose }: { account: Account; onClose: () => void }) {
   const qc = useQueryClient();
-  const [d, setD] = useState({ full_name: account.full_name, phone: account.phone ?? '', date_of_birth: account.date_of_birth ?? '', gender: account.gender ?? '' });
+  const [error, setError] = useState<string | null>(null);
+  const run = useMutation({
+    mutationFn: async () => {
+      const { error: err } = await supabase.rpc('remove_unlisted_account', { p_user_id: account.user_id });
+      if (err) throw err;
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['accounts'] }); void qc.invalidateQueries({ queryKey: ['corrections'] }); onClose(); },
+    onError: (e: Error) => setError(friendlyError(e)),
+  });
+  return (
+    <Modal title="Remove this account?" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm"><b>{account.full_name}</b> <span className="font-mono text-xs">({account.gr_number})</span></p>
+        <p className="text-sm text-neutral-600">
+          This person typed their own details because their GR number is not on the university list. Remove the account if the details are wrong,
+          for example someone used another person&apos;s GR number. The login is deleted for good. They can create an account again, or you can add
+          the real person to the list in Students and they sign up with their code.
+        </p>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex justify-end gap-2">
+          <button className={ghostBtn} onClick={onClose}>Cancel</button>
+          <button className={dangerBtn} disabled={run.isPending} onClick={() => run.mutate()}>{run.isPending ? 'Please wait…' : 'Remove account'}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function EditDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+  const qc = useQueryClient();
+  const programs = usePrograms();
+  const withProgram = account.account_type === 'student';
+  const [d, setD] = useState({ full_name: account.full_name, phone: account.phone ?? '', date_of_birth: account.date_of_birth ?? '', gender: account.gender ?? '', program_name: account.program_name ?? '' });
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: async () => {
       const { data, error: err } = await supabase.from('profiles')
-        .update({ full_name: d.full_name.trim(), phone: d.phone.trim(), date_of_birth: d.date_of_birth, gender: d.gender as 'male' | 'female' | 'other' })
+        .update({
+          full_name: d.full_name.trim(), phone: d.phone.trim(), date_of_birth: d.date_of_birth, gender: d.gender as 'male' | 'female' | 'other',
+          ...(withProgram ? { program_name: d.program_name } : {}),
+        })
         .eq('user_id', account.user_id).select('user_id');
       if (err) throw err;
       if (!data?.length) throw new Error('Not allowed.');
@@ -86,14 +125,15 @@ function GuestEditDialog({ account, onClose }: { account: Account; onClose: () =
     if (!isValidPhone(d.phone)) return setError('Enter a valid phone number.');
     if (!isValidDob(d.date_of_birth)) return setError('Enter a valid date of birth.');
     if (!d.gender) return setError('Select the gender.');
+    if (withProgram && !d.program_name) return setError('Select the program.');
     setError(null);
     save.mutate();
   }
   return (
-    <Modal title="Edit guest details" onClose={onClose}>
+    <Modal title={account.account_type === 'guest' ? 'Edit guest details' : 'Edit details'} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Field label="Email" hint="A guest logs in with this email, so it cannot be changed here."><input className={inputCls} value={account.email ?? ''} disabled /></Field>
+        <Field label="Email" hint="This is the email the person gave and uses for codes, so it cannot be changed here."><input className={inputCls} value={account.email ?? ''} disabled /></Field>
         <Field label="Full name"><input className={inputCls} value={d.full_name} onChange={(e) => setD({ ...d, full_name: e.target.value })} required /></Field>
         <Field label="Phone number"><input className={inputCls} value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} required /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -104,6 +144,14 @@ function GuestEditDialog({ account, onClose }: { account: Account; onClose: () =
             </select>
           </Field>
         </div>
+        {withProgram && (
+          <Field label="Program">
+            <select className={`${selectCls} w-full`} value={d.program_name} onChange={(e) => setD({ ...d, program_name: e.target.value })} required>
+              <option value="">Select</option>
+              {(programs.data ?? []).filter((p) => p.is_active || p.name === d.program_name).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+            </select>
+          </Field>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" className={ghostBtn} onClick={onClose}>Cancel</button>
           <button type="submit" className={primaryBtn} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</button>
@@ -119,6 +167,7 @@ function AccountsTab() {
   const [onlyBlocked, setOnlyBlocked] = useState(false);
   const [blocking, setBlocking] = useState<Account | null>(null);
   const [editing, setEditing] = useState<Account | null>(null);
+  const [removing, setRemoving] = useState<Account | null>(null);
   const term = useDebounced(search).trim().replace(/[%,()*\\]/g, ' ').trim();
 
   const list = useQuery({
@@ -159,10 +208,12 @@ function AccountsTab() {
               <div className="text-sm text-neutral-600 break-all">
                 {a.gr_number && <span className="font-mono text-xs mr-2">{a.gr_number}</span>}{a.email}{a.phone ? ` · ${a.phone}` : ''}
               </div>
+              {a.program_name && <div className="text-xs text-neutral-500">{a.program_name}</div>}
               <div className="text-xs text-neutral-400 mt-0.5">Joined {formatIST(a.created_at)}</div>
             </div>
             <div className="flex gap-2">
-              {a.account_type === 'guest' && <button className={ghostBtn} onClick={() => setEditing(a)}>Edit</button>}
+              {(a.account_type === 'guest' || isUnlisted(a)) && <button className={ghostBtn} onClick={() => setEditing(a)}>Edit</button>}
+              {isUnlisted(a) && <button className={ghostBtn} onClick={() => setRemoving(a)}>Remove</button>}
               <button className={ghostBtn} onClick={() => setBlocking(a)}>{a.blocked_at ? 'Unblock' : 'Block'}</button>
             </div>
           </li>
@@ -171,7 +222,8 @@ function AccountsTab() {
       </ul>
       {list.data?.length === 50 && <p className="text-xs text-neutral-500">Showing the newest 50. Search to find someone specific.</p>}
       {blocking && <BlockDialog account={blocking} onClose={() => setBlocking(null)} />}
-      {editing && <GuestEditDialog account={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditDialog account={editing} onClose={() => setEditing(null)} />}
+      {removing && <RemoveDialog account={removing} onClose={() => setRemoving(null)} />}
     </div>
   );
 }
@@ -226,12 +278,12 @@ function CorrectionsTab() {
               <p className="mt-1.5 text-sm text-neutral-700">“{r.message}”</p>
               <div className="mt-1 text-xs text-neutral-400">
                 {formatIST(r.created_at)}
-                {r.person && r.person.account_type !== 'guest' && ' · University record: fix it in Students, then mark resolved.'}
+                {r.person && r.person.registry_id !== null && ' · University record: fix it in Students, then mark resolved.'}
               </div>
             </div>
             {r.status === 'open' ? (
               <div className="flex gap-2">
-                {r.person?.account_type === 'guest' && <button className={ghostBtn} onClick={() => setEditing(r.person)}>Edit details</button>}
+                {r.person && (r.person.account_type === 'guest' || isUnlisted(r.person)) && <button className={ghostBtn} onClick={() => setEditing(r.person)}>Edit details</button>}
                 <button className={primaryBtn} disabled={resolve.isPending} onClick={() => resolve.mutate(r.id)}>Mark resolved</button>
               </div>
             ) : (
@@ -241,7 +293,7 @@ function CorrectionsTab() {
         ))}
         {list.data?.length === 0 && <li className="text-sm text-neutral-500 py-8 text-center">No correction requests.</li>}
       </ul>
-      {editing && <GuestEditDialog account={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditDialog account={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -253,7 +305,7 @@ export function UsersPage() {
   const tabCls = (t: string) => `px-4 py-2 text-sm font-semibold border-b-2 -mb-px ${tab === t ? 'border-gold-700 text-gold-700' : 'border-transparent text-neutral-500 hover:text-ink'}`;
   return (
     <div className="space-y-5">
-      <PageHeader title="Users" subtitle="People who have created an account. Block someone, fix a guest's details, or answer correction requests." />
+      <PageHeader title="Users" subtitle="People who have created an account. Block someone, fix details of guests and of people who entered their own details, or answer correction requests." />
       <div className="flex border-b border-line" role="tablist">
         <button role="tab" aria-selected={tab === 'accounts'} className={tabCls('accounts')} onClick={() => setTab('accounts')}>Accounts</button>
         <button role="tab" aria-selected={tab === 'corrections'} className={tabCls('corrections')} onClick={() => setTab('corrections')}>Correction requests</button>

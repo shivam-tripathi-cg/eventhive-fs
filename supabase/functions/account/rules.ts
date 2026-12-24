@@ -11,9 +11,16 @@ export const isValidGr = (input: string): boolean => GR_PATTERN.test(normalizeGr
 export const grLoginEmail = (gr: string): string => `${normalizeGr(gr)}@${GR_LOGIN_DOMAIN}`;
 
 export const normalizeEmail = (input: string): string => input.trim().toLowerCase();
-export const isValidEmail = (input: string): boolean => input.length <= 200 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input);
+// Letters, digits and the usual symbols before the @; a real domain with a letters-only ending (.com, .in, .co.in) after it.
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}$/i;
+export const isValidEmail = (input: string): boolean => {
+  const local = input.split('@')[0] ?? '';
+  return input.length <= 200 && local.length <= 64 && !local.startsWith('.') && !local.endsWith('.') && !input.includes('..') && EMAIL.test(input);
+};
+export const emailDomain = (email: string): string => email.slice(email.lastIndexOf('@') + 1).toLowerCase();
 export const isValidPhone = (input: string): boolean => /^\+?[0-9][0-9 -]{7,18}$/.test(input.trim());
 export const isValidName = (input: string): boolean => input.trim().length >= 2 && input.trim().length <= 120;
+export const isValidUuid = (input: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input);
 export const isValidCode = (input: string): boolean => /^[0-9]{6}$/.test(input);
 
 export function isValidDob(input: string, today: Date = new Date()): boolean {

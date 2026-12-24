@@ -4,6 +4,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { Hash, Mail, MessageSquare, Phone, User } from 'lucide-react';
 import { isValidEmail, isValidGr, isValidName, isValidPhone, normalizeEmail, normalizeGr } from '@eventhive/shared';
 import { callAccount } from '../account';
+import { INVALID_EMAIL } from '../messages';
 import { useCaptcha } from '../components/Turnstile';
 import { Alert, AuthShell, Field, inputCls, linkCls, primaryBtn } from '../components/ui';
 
@@ -20,7 +21,7 @@ export function RequestVerificationPage() {
     e.preventDefault();
     if (!isValidGr(d.gr)) return setError('GR number must be exactly 6 digits.');
     if (!isValidName(d.fullName)) return setError('Enter your full name.');
-    if (!isValidEmail(normalizeEmail(d.email))) return setError('Enter a valid email.');
+    if (!isValidEmail(normalizeEmail(d.email))) return setError(INVALID_EMAIL);
     if (d.phone.trim() && !isValidPhone(d.phone)) return setError('Enter a valid phone number.');
     if (!captcha.token) return;
     setBusy(true);

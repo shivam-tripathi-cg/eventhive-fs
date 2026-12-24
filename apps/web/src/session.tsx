@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 export interface Profile {
   user_id: string;
   account_type: 'student' | 'faculty' | 'guest';
+  registry_id: string | null;
   gr_number: string | null;
   full_name: string;
   email: string | null;
@@ -14,7 +15,6 @@ export interface Profile {
   date_of_birth: string | null;
   gender: 'male' | 'female' | 'other' | null;
   program_name: string | null;
-  department_name: string | null;
   is_active: boolean;
   blocked_at: string | null;
 }
@@ -34,7 +34,7 @@ interface SessionValue {
 const SessionContext = createContext<SessionValue | null>(null);
 
 const PROFILE_COLUMNS =
-  'user_id, account_type, gr_number, full_name, email, phone, date_of_birth, gender, program_name, department_name, is_active, blocked_at';
+  'user_id, account_type, registry_id, gr_number, full_name, email, phone, date_of_birth, gender, program_name, is_active, blocked_at';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();

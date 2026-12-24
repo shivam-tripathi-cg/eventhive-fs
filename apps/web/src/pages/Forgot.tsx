@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { KeyRound, Mail } from 'lucide-react';
 import { isValidCode, isValidEmail, isValidGr, normalizeEmail, normalizeGr, passwordProblem } from '@eventhive/shared';
 import { callAccount } from '../account';
+import { INVALID_EMAIL } from '../messages';
 import { useCaptcha } from '../components/Turnstile';
 import { Alert, AuthShell, Field, PasswordField, inputCls, linkCls, primaryBtn, useCooldown } from '../components/ui';
 
@@ -23,7 +24,7 @@ export function ForgotPage() {
 
   async function sendCode(e?: FormEvent) {
     e?.preventDefault();
-    if (!isGr && !isValidEmail(target)) return setError('Enter your 6-digit GR number. Guests can use their email.');
+    if (!isGr && !isValidEmail(target)) return setError(identifier.includes('@') ? INVALID_EMAIL : 'Enter your 6-digit GR number. Guests can use their email.');
     if (!captcha.token) return;
     setBusy(true);
     setError(null);
@@ -69,7 +70,7 @@ export function ForgotPage() {
         </form>
       ) : (
         <form onSubmit={reset} className="space-y-4" noValidate>
-          <Alert kind="ok">If an account exists, a 6-digit code is on its way to its email. It works for 10 minutes.</Alert>
+          <Alert kind="ok">Check your email for the 6-digit code. It works for 10 minutes.</Alert>
           {error && <Alert kind="error">{error}</Alert>}
           <Field icon={KeyRound} label="Code from the email">
             <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className={`${inputCls} font-mono tracking-[0.3em]`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required />

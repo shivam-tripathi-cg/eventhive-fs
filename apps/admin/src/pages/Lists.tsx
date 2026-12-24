@@ -5,9 +5,11 @@ import { Check, Plus } from 'lucide-react';
 import { supabase } from '../supabase';
 import { Loader } from '../components/Loader';
 import { Chip, ErrorNote, PageHeader, ghostBtn, inputCls, primaryBtn } from '../components/ui';
-import { friendlyError, useDepartments, useHasPermission, usePrograms, type ListRow } from '../lib';
+import { friendlyError, useHasPermission, usePrograms, type ListRow } from '../lib';
 
-function ListCard({ table, title, rows, loading }: { table: 'programs' | 'departments'; title: string; rows: ListRow[] | undefined; loading: boolean }) {
+const table = 'programs';
+
+function ListCard({ title, rows, loading }: { title: string; rows: ListRow[] | undefined; loading: boolean }) {
   const qc = useQueryClient();
   const [newName, setNewName] = useState('');
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -88,14 +90,12 @@ function ListCard({ table, title, rows, loading }: { table: 'programs' | 'depart
 export function ListsPage() {
   const allowed = useHasPermission('students.manage');
   const programs = usePrograms();
-  const departments = useDepartments();
   if (!allowed) return <ErrorNote>You do not have permission to manage these lists.</ErrorNote>;
   return (
     <div className="space-y-5">
-      <PageHeader title="Programs and departments" subtitle="These lists fill the drop-downs when you add people. Renaming updates every profile. Hide an item instead of deleting it." />
-      <div className="grid lg:grid-cols-2 gap-5">
-        <ListCard table="programs" title="Programs" rows={programs.data} loading={programs.isLoading} />
-        <ListCard table="departments" title="Departments" rows={departments.data} loading={departments.isLoading} />
+      <PageHeader title="Programs" subtitle="This list fills the program drop-downs for admins and for people creating their own account. Renaming updates every profile. Hide a program instead of deleting it." />
+      <div className="max-w-xl">
+        <ListCard title="Programs" rows={programs.data} loading={programs.isLoading} />
       </div>
     </div>
   );

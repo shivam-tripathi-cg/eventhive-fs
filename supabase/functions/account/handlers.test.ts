@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handle, type AccountRef, type CodeResult, type Deps, type Guest, type Person, type Purpose } from './handlers.ts';
+import { handle, type AccountRef, type CodeResult, type Deps, type Guest, type Person, type Purpose, type Unlisted } from './handlers.ts';
 import { isValidDob, isValidEmail, isValidGr, isValidPhone, maskEmail, passwordProblem } from './rules.ts';
 
 interface World {
@@ -16,6 +16,9 @@ interface World {
   revoked: string[];
   signups: { userId: string; gr: string }[];
   guests: { userId: string; guest: Guest }[];
+  unlisted: { userId: string; person: Unlisted }[];
+  badDomains: Set<string>;
+  programs: Set<string>;
   verifications: unknown[];
   now: number;
   failMail: boolean;
@@ -23,12 +26,15 @@ interface World {
   pending: Promise<unknown>[];
 }
 
+const PROGRAM = '11111111-1111-4111-8111-111111111111';
+
 function setup() {
   const w: World = {
     registry: { '123456': { email: 'asha@example.com', isActive: true, claimed: false } },
     registryEmails: new Set(['asha@example.com']),
     profiles: [], accounts: {}, codes: new Map(), hits: new Map(), sent: [], created: [], deleted: [],
-    passwords: {}, revoked: [], signups: [], guests: [], verifications: [], now: 0, failMail: false, failProfile: false, pending: [],
+    passwords: {}, revoked: [], signups: [], guests: [], unlisted: [], badDomains: new Set(['nowhere.invalid']),
+    programs: new Set([PROGRAM]), verifications: [], now: 0, failMail: false, failProfile: false, pending: [],
   };
   let codeCount = 0;
   let userCount = 0;
@@ -44,6 +50,8 @@ function setup() {
     },
     registryByGr: async (gr) => w.registry[gr] ?? null,
     emailInRegistry: async (e) => w.registryEmails.has(e),
+    emailDomainOk: async (domain) => !w.badDomains.has(domain),
+    programActive: async (id) => w.programs.has(id),
     resetTarget: async (id) => w.profiles.find((p) => p.kind === id.kind && p.value === id.value) ?? null,
     issueCode: async (p, t, hash) => {
       const old = w.codes.get(key(p, t));
@@ -84,6 +92,10 @@ function setup() {
       if (w.failProfile) throw new Error('db down');
       w.guests.push({ userId, guest });
     },
+    createUnlistedProfile: async (userId, person) => {
+      if (w.failProfile) throw new Error('db down');
+      w.unlisted.push({ userId, person });
+    },
     submitVerification: async (v) => { w.verifications.push(v); },
     branding: async () => ({ brand: 'EventHive', support: 'support@eventhive-su.in', siteUrl: 'https://eventhive-su.in' }),
     send: async (m) => {
@@ -98,6 +110,11 @@ function setup() {
   return { w, call, flush, lastCode };
 }
 
+const unlistedBody = (extra: Record<string, unknown> = {}) => ({
+  gr: '555555', kind: 'student', fullName: 'Priya Shah', email: 'Priya@Example.com', phone: '98765 43210', dateOfBirth: '2004-02-03',
+  gender: 'female', programId: PROGRAM, ...extra,
+});
+
 const guestBody = (extra: Record<string, unknown> = {}) => ({
   fullName: 'Ravi Shah', email: 'Ravi@Example.com', phone: '+91 98765 43210', dateOfBirth: '2000-05-06', gender: 'male', ...extra,
 });
@@ -108,6 +125,12 @@ describe('rules', () => {
     expect(isValidGr('12345a')).toBe(false);
     expect(isValidEmail('a@b.co')).toBe(true);
     expect(isValidEmail('a@b')).toBe(false);
+    for (const bad of ['a@b.c', 'a@@b.com', 'a b@c.com', '.a@b.com', 'a.@b.com', 'a..b@c.com', 'user@domain.c0m', 'user@-domain.com', '@b.com', 'a@b..com', 'plainaddress']) {
+      expect(isValidEmail(bad), bad).toBe(false);
+    }
+    for (const good of ['asha.patel+events@swaminarayan.ac.in', 'a_b-c@sub.example.co.in', "o'neil@example.com", 'X@Y.IO']) {
+      expect(isValidEmail(good), good).toBe(true);
+    }
     expect(isValidPhone('+91 98765 43210')).toBe(true);
     expect(isValidPhone('abc')).toBe(false);
     expect(isValidDob('2000-05-06')).toBe(true);
@@ -377,6 +400,7 @@ describe('password reset', () => {
   it('rejects input that is neither a GR number nor an email', async () => {
     const { call } = withAccount();
     expect((await call({ action: 'reset-start', identifier: 'hello' })).body).toMatchObject({ code: 'invalid' });
+    expect((await call({ action: 'reset-start', identifier: 'a@b.c' })).body).toMatchObject({ code: 'invalid' });
   });
 });
 
@@ -395,7 +419,7 @@ describe('verification request', () => {
     const base = { action: 'request-verification', gr: '777777', fullName: 'New Student', email: 'a@b.co' };
     expect((await call({ ...base, gr: '7' })).body).toMatchObject({ code: 'invalid' });
     expect((await call({ ...base, fullName: 'N' })).body).toMatchObject({ code: 'invalid' });
-    expect((await call({ ...base, email: 'nope' })).body).toMatchObject({ code: 'invalid' });
+    expect((await call({ ...base, email: 'nope' })).body).toMatchObject({ code: 'invalid_email' });
     expect((await call({ ...base, phone: 'abc' })).body).toMatchObject({ code: 'invalid' });
   });
 });
@@ -435,8 +459,11 @@ describe('guest sign-up', () => {
 
   it('refuses bad details and the internal student address', async () => {
     const { call } = setup();
-    for (const bad of [{ fullName: 'R' }, { email: 'nope' }, { email: '123456@students.eventhive-su.in' }, { phone: '12' }, { dateOfBirth: '2999-01-01' }, { gender: 'robot' }]) {
+    for (const bad of [{ fullName: 'R' }, { phone: '12' }, { dateOfBirth: '2999-01-01' }, { gender: 'robot' }]) {
       expect((await call({ action: 'guest-start', ...guestBody(bad) })).body).toMatchObject({ ok: false, code: 'invalid' });
+    }
+    for (const bad of [{ email: 'nope' }, { email: 'a@b.c' }, { email: '123456@students.eventhive-su.in' }]) {
+      expect((await call({ action: 'guest-start', ...guestBody(bad) })).body).toMatchObject({ ok: false, code: 'invalid_email' });
     }
   });
 
@@ -455,5 +482,150 @@ describe('guest sign-up', () => {
     await expect(call({ action: 'guest-finish', ...guestBody(), code: lastCode(), password: 'blue tiger jumps high' })).rejects.toThrow('db down');
     expect(w.deleted).toEqual(['user-1']);
     expect(w.accounts['ravi@example.com']).toBeUndefined();
+  });
+});
+
+describe('email must be real', () => {
+  it('rejects an email whose domain cannot receive mail, and sends nothing', async () => {
+    const { call, w, flush } = setup();
+    const guest = await call({ action: 'guest-start', ...guestBody({ email: 'ravi@nowhere.invalid' }) });
+    expect(guest.body).toEqual({ ok: false, code: 'invalid_email', message: 'This email is not valid. Check the spelling and try again.' });
+    const reset = await call({ action: 'reset-start', identifier: 'ravi@nowhere.invalid' });
+    expect(reset.body).toMatchObject({ ok: false, code: 'invalid_email' });
+    const verification = await call({ action: 'request-verification', gr: '777777', fullName: 'New Student', email: 'a@nowhere.invalid' });
+    expect(verification.body).toMatchObject({ ok: false, code: 'invalid_email' });
+    const own = await call({ action: 'new-start', ...unlistedBody({ email: 'p@nowhere.invalid' }) });
+    expect(own.body).toMatchObject({ ok: false, code: 'invalid_email' });
+    await flush();
+    expect(w.sent).toHaveLength(0);
+    expect(w.codes.size).toBe(0);
+    expect(w.verifications).toHaveLength(0);
+  });
+  it('does not use up the person\'s code allowance on an invalid email', async () => {
+    const { call, w } = setup();
+    for (let i = 0; i < 8; i++) await call({ action: 'guest-start', ...guestBody({ email: 'ravi@nowhere.invalid' }) });
+    expect([...w.hits.keys()].some((k) => k.startsWith('codes:'))).toBe(false);
+  });
+  it('still gives a GR number reset the normal reply (no email involved)', async () => {
+    const { call } = setup();
+    expect((await call({ action: 'reset-start', identifier: '123456' })).body).toEqual({ ok: true, wait: 60 });
+  });
+});
+
+describe('first screen: GR check', () => {
+  it('sends a code when the GR is on the list and has no account yet', async () => {
+    const { call, w, lastCode } = setup();
+    const r = await call({ action: 'gr-check', gr: ' 123456 ' });
+    expect(r.body).toEqual({ ok: true, status: 'signup', email: 'a***@example.com', wait: 60 });
+    expect(w.sent.map((m) => m.to)).toEqual(['asha@example.com']);
+    expect(lastCode()).toMatch(/^\d{6}$/);
+  });
+  it('says "account" when the person already signed up, and sends nothing', async () => {
+    const { call, w } = setup();
+    w.registry['123456'].claimed = true;
+    expect((await call({ action: 'gr-check', gr: '123456' })).body).toEqual({ ok: true, status: 'account' });
+    expect(w.sent).toHaveLength(0);
+  });
+  it('says "unknown" when the GR is not on the list, and sends nothing', async () => {
+    const { call, w } = setup();
+    expect((await call({ action: 'gr-check', gr: '555555' })).body).toEqual({ ok: true, status: 'unknown' });
+    expect(w.sent).toHaveLength(0);
+  });
+  it('says "account" for someone who made their own account earlier, and "unknown" for a leftover login with no profile', async () => {
+    const { call, w } = setup();
+    w.accounts['555555@students.eventhive-su.in'] = { userId: 'own', hasProfile: true, isStaff: false };
+    expect((await call({ action: 'gr-check', gr: '555555' })).body).toMatchObject({ status: 'account' });
+    w.accounts['666666@students.eventhive-su.in'] = { userId: 'orphan', hasProfile: false, isStaff: false };
+    expect((await call({ action: 'gr-check', gr: '666666' })).body).toMatchObject({ status: 'unknown' });
+  });
+  it('refuses inactive records and bad GR numbers', async () => {
+    const { call, w } = setup();
+    w.registry['123456'].isActive = false;
+    expect((await call({ action: 'gr-check', gr: '123456' })).body).toMatchObject({ code: 'inactive' });
+    expect((await call({ action: 'gr-check', gr: '12' })).body).toMatchObject({ code: 'invalid' });
+  });
+  it('reports a mail failure and lets the person retry at once', async () => {
+    const { call, w } = setup();
+    w.failMail = true;
+    expect((await call({ action: 'gr-check', gr: '123456' })).body).toMatchObject({ code: 'mail_failed' });
+    w.failMail = false;
+    expect((await call({ action: 'gr-check', gr: '123456' })).body).toMatchObject({ status: 'signup' });
+  });
+  it('leads straight into the normal sign-up finish', async () => {
+    const { call, lastCode, w } = setup();
+    await call({ action: 'gr-check', gr: '123456' });
+    const done = await call({ action: 'signup-finish', gr: '123456', code: lastCode(), password: 'blue tiger jumps high' });
+    expect(done.body).toEqual({ ok: true });
+    expect(w.signups).toHaveLength(1);
+  });
+});
+
+describe('sign-up for someone not on the list', () => {
+  it('sends the code to the typed email and creates the account with the typed details', async () => {
+    const { call, w, lastCode } = setup();
+    const start = await call({ action: 'new-start', ...unlistedBody() });
+    expect(start.body).toEqual({ ok: true, wait: 60 });
+    expect(w.sent.map((m) => m.to)).toEqual(['priya@example.com']);
+    const done = await call({ action: 'new-finish', ...unlistedBody(), code: lastCode(), password: 'blue tiger jumps high' });
+    expect(done.body).toEqual({ ok: true });
+    expect(w.created[0]).toMatchObject({ email: '555555@students.eventhive-su.in' });
+    expect(w.unlisted[0].person).toMatchObject({ gr: '555555', kind: 'student', fullName: 'Priya Shah', email: 'priya@example.com', programId: PROGRAM });
+  });
+  it('faculty do not need a program', async () => {
+    const { call, w, lastCode } = setup();
+    expect((await call({ action: 'new-start', ...unlistedBody({ kind: 'faculty', programId: '' }) })).body).toMatchObject({ ok: true });
+    await call({ action: 'new-finish', ...unlistedBody({ kind: 'faculty', programId: '' }), code: lastCode(), password: 'blue tiger jumps high' });
+    expect(w.unlisted[0].person).toMatchObject({ kind: 'faculty', programId: '' });
+  });
+  it('checks every detail', async () => {
+    const { call, w } = setup();
+    for (const bad of [{ kind: 'robot' }, { gr: '12' }, { fullName: 'P' }, { phone: '1' }, { dateOfBirth: '2999-01-01' }, { gender: 'x' }, { programId: 'not-a-uuid' }, { programId: '' }]) {
+      expect((await call({ action: 'new-start', ...unlistedBody(bad) })).body, JSON.stringify(bad)).toMatchObject({ ok: false, code: 'invalid' });
+    }
+    expect((await call({ action: 'new-start', ...unlistedBody({ email: 'nope' }) })).body).toMatchObject({ code: 'invalid_email' });
+    w.programs.clear();
+    expect((await call({ action: 'new-start', ...unlistedBody() })).body).toMatchObject({ code: 'invalid' });
+    expect(w.sent).toHaveLength(0);
+  });
+  it('refuses a GR that is on the list, one that already has an account, and an email that is on the list', async () => {
+    const { call, w } = setup();
+    expect((await call({ action: 'new-start', ...unlistedBody({ gr: '123456' }) })).body).toMatchObject({ code: 'listed' });
+    w.accounts['555555@students.eventhive-su.in'] = { userId: 'x', hasProfile: true, isStaff: false };
+    expect((await call({ action: 'new-start', ...unlistedBody() })).body).toMatchObject({ code: 'claimed' });
+    delete w.accounts['555555@students.eventhive-su.in'];
+    expect((await call({ action: 'new-start', ...unlistedBody({ email: 'asha@example.com' }) })).body).toMatchObject({ code: 'email_listed' });
+    expect(w.sent).toHaveLength(0);
+  });
+  it('a code for one email cannot be used with another email', async () => {
+    const { call, lastCode } = setup();
+    await call({ action: 'new-start', ...unlistedBody() });
+    const r = await call({ action: 'new-finish', ...unlistedBody({ email: 'other@example.com' }), code: lastCode(), password: 'blue tiger jumps high' });
+    expect(r.body).toMatchObject({ code: 'expired_code' });
+  });
+  it('keeps the code when the password is weak, and locks after five wrong tries', async () => {
+    const { call, w, lastCode } = setup();
+    await call({ action: 'new-start', ...unlistedBody() });
+    const code = lastCode();
+    expect((await call({ action: 'new-finish', ...unlistedBody(), code, password: 'password1234' })).body).toMatchObject({ code: 'weak_password' });
+    for (let i = 0; i < 5; i++) await call({ action: 'new-finish', ...unlistedBody(), code: '000000', password: 'blue tiger jumps high' });
+    expect((await call({ action: 'new-finish', ...unlistedBody(), code, password: 'blue tiger jumps high' })).body).toMatchObject({ code: 'locked_code' });
+    expect(w.created).toHaveLength(0);
+  });
+  it('a GR added to the list in the meantime is refused at the end', async () => {
+    const { call, w, lastCode } = setup();
+    await call({ action: 'new-start', ...unlistedBody() });
+    w.registry['555555'] = { email: 'late@example.com', isActive: true, claimed: false };
+    const r = await call({ action: 'new-finish', ...unlistedBody(), code: lastCode(), password: 'blue tiger jumps high' });
+    expect(r.body).toMatchObject({ code: 'listed' });
+    expect(w.created).toHaveLength(0);
+  });
+  it('removes the login again if saving the profile fails, and cleans up a leftover login first', async () => {
+    const { call, w, lastCode } = setup();
+    w.accounts['555555@students.eventhive-su.in'] = { userId: 'orphan', hasProfile: false, isStaff: false };
+    await call({ action: 'new-start', ...unlistedBody() });
+    w.failProfile = true;
+    await expect(call({ action: 'new-finish', ...unlistedBody(), code: lastCode(), password: 'blue tiger jumps high' })).rejects.toThrow('db down');
+    expect(w.deleted).toEqual(['orphan', 'user-1']);
+    expect(w.accounts['555555@students.eventhive-su.in']).toBeUndefined();
   });
 });

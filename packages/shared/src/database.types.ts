@@ -50,12 +50,6 @@ export type Database = {
         Update: { name?: string; sort?: number; is_active?: boolean };
         Relationships: [];
       };
-      departments: {
-        Row: { id: string; name: string; sort: number; is_active: boolean; created_at: string };
-        Insert: { name: string; sort?: number; is_active?: boolean };
-        Update: { name?: string; sort?: number; is_active?: boolean };
-        Relationships: [];
-      };
       registry_people: {
         Row: {
           id: string;
@@ -65,7 +59,6 @@ export type Database = {
           date_of_birth: string;
           gender: 'male' | 'female' | 'other';
           program_id: string | null;
-          department_id: string;
           email: string;
           phone: string | null;
           is_active: boolean;
@@ -82,7 +75,6 @@ export type Database = {
           date_of_birth: string;
           gender: 'male' | 'female' | 'other';
           program_id?: string | null;
-          department_id: string;
           email: string;
           phone?: string | null;
           is_active?: boolean;
@@ -94,7 +86,6 @@ export type Database = {
           date_of_birth?: string;
           gender?: 'male' | 'female' | 'other';
           program_id?: string | null;
-          department_id?: string;
           email?: string;
           phone?: string | null;
           is_active?: boolean;
@@ -113,7 +104,6 @@ export type Database = {
           date_of_birth: string | null;
           gender: 'male' | 'female' | 'other' | null;
           program_name: string | null;
-          department_name: string | null;
           organization: string | null;
           is_active: boolean;
           blocked_at: string | null;
@@ -129,6 +119,7 @@ export type Database = {
           date_of_birth?: string | null;
           gender?: 'male' | 'female' | 'other' | null;
           organization?: string | null;
+          program_name?: string | null;
         };
         Relationships: [];
       };
@@ -175,6 +166,7 @@ export type Database = {
       my_admin_access: { Args: Record<PropertyKey, never>; Returns: Json };
       transfer_super_admin: { Args: { new_super_admin: string }; Returns: undefined };
       set_account_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
+      remove_unlisted_account: { Args: { p_user_id: string }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

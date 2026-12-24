@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router';
 import { Layout } from './components/Layout';
 import { Home } from './Home';
+import { CreateAccountPage } from './pages/CreateAccount';
 import { ForgotPage } from './pages/Forgot';
 import { GuestSignupPage } from './pages/GuestSignup';
 import { LoginPage } from './pages/Login';
@@ -31,9 +32,15 @@ const verificationRoute = createRoute({
   // A hand-typed ?gr=123456 arrives as a number, a link made by the app arrives as text. Accept both.
   validateSearch: (s: Record<string, unknown>): { gr?: string } => (typeof s.gr === 'string' || typeof s.gr === 'number' ? { gr: String(s.gr) } : {}),
 });
+const createAccountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/create-account',
+  component: CreateAccountPage,
+  validateSearch: (s: Record<string, unknown>): { gr?: string } => (typeof s.gr === 'string' || typeof s.gr === 'number' ? { gr: String(s.gr) } : {}),
+});
 const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfilePage });
 
-const routeTree = rootRoute.addChildren([homeRoute, loginRoute, signupRoute, guestRoute, forgotRoute, verificationRoute, profileRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, loginRoute, signupRoute, guestRoute, forgotRoute, verificationRoute, createAccountRoute, profileRoute]);
 
 export const router = createRouter({ routeTree });
 

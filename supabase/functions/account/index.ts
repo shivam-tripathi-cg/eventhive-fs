@@ -26,6 +26,36 @@ function secretKey(): string {
   return key ?? env('SUPABASE_SERVICE_ROLE_KEY');
 }
 
+// Does this domain have mail servers? Asked through Cloudflare's public DNS over HTTPS. Answers are remembered for a while.
+const dnsCache = new Map<string, { ok: boolean; until: number }>();
+async function domainCanReceiveMail(domain: string): Promise<boolean> {
+  const cached = dnsCache.get(domain);
+  if (cached && cached.until > Date.now()) return cached.ok;
+  const ask = async (type: 'MX' | 'A') => {
+    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, {
+      headers: { accept: 'application/dns-json' },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`DNS lookup answered ${res.status}`);
+    const json = await res.json() as { Status: number; Answer?: { data?: string }[] };
+    return { found: json.Status === 0, answers: json.Answer ?? [] };
+  };
+  try {
+    const mx = await ask('MX');
+    // "0 ." is a "this domain accepts no mail" notice. A domain with no MX but an address record still receives mail.
+    let ok = mx.found && mx.answers.some((a) => (a.data ?? '').trim() !== '0 .');
+    if (!ok && mx.found && mx.answers.length === 0) {
+      const a = await ask('A');
+      ok = a.found && a.answers.length > 0;
+    }
+    dnsCache.set(domain, { ok, until: Date.now() + (ok ? 3_600_000 : 600_000) });
+    return ok;
+  } catch (e) {
+    console.error('DNS check failed, letting the email through', e instanceof Error ? e.message : e);
+    return true; // a DNS outage must not stop everyone from signing up
+  }
+}
+
 async function makeDeps(): Promise<Deps> {
   const brevoKey = env('BREVO_API_KEY');
   const turnstileSecret = env('TURNSTILE_SECRET_KEY');
@@ -64,9 +94,13 @@ async function makeDeps(): Promise<Deps> {
     async emailInRegistry(email) {
       return check('registry', await db.from('registry_people').select('id').eq('email', email).limit(1))!.length > 0;
     },
+    emailDomainOk: domainCanReceiveMail,
+    async programActive(id) {
+      return check('programs', await db.from('programs').select('id').eq('id', id).eq('is_active', true).maybeSingle()) !== null;
+    },
     async resetTarget(id) {
       let query = db.from('profiles').select('user_id, email, is_active, blocked_at');
-      query = id.kind === 'gr' ? query.eq('gr_number', id.value).not('registry_id', 'is', null) : query.eq('email', id.value).eq('account_type', 'guest');
+      query = id.kind === 'gr' ? query.eq('gr_number', id.value) : query.eq('email', id.value).eq('account_type', 'guest');
       const row = check('profile', await query.limit(1).maybeSingle());
       return row?.email ? { userId: row.user_id, email: row.email, blocked: !row.is_active || row.blocked_at !== null } : null;
     },
@@ -99,6 +133,12 @@ async function makeDeps(): Promise<Deps> {
     createGuestProfile: async (userId, g) => {
       await rpc('create_guest_profile', {
         p_user_id: userId, p_full_name: g.fullName, p_email: g.email, p_phone: g.phone, p_date_of_birth: g.dateOfBirth, p_gender: g.gender,
+      });
+    },
+    createUnlistedProfile: async (userId, p) => {
+      await rpc('create_unlisted_profile', {
+        p_user_id: userId, p_gr: p.gr, p_kind: p.kind, p_full_name: p.fullName, p_email: p.email, p_phone: p.phone,
+        p_date_of_birth: p.dateOfBirth, p_gender: p.gender, p_program_id: p.programId || null,
       });
     },
     submitVerification: async (v) => {
