@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 
-export type AccountReply = { ok: true; email?: string; wait?: number } | { ok: false; code: string; message: string };
+export type AccountReply =
+  | { ok: true; status?: 'account' | 'signup' | 'unknown'; email?: string; wait?: number }
+  | { ok: false; code: string; message: string };
 
 /** Calls the `account` Edge Function. Every call needs a fresh security-check token. */
 export async function callAccount(action: string, payload: Record<string, unknown>, captcha: string): Promise<AccountReply> {

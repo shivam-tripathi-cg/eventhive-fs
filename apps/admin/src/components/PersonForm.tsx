@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { isValidGr, normalizeGr } from '@eventhive/shared';
 import { supabase } from '../supabase';
-import { friendlyError, useDepartments, usePrograms } from '../lib';
+import { friendlyError, usePrograms } from '../lib';
 import { ErrorNote, Field, Modal, inputCls, primaryBtn, ghostBtn } from './ui';
 
 export interface PersonRow {
@@ -14,7 +14,6 @@ export interface PersonRow {
   date_of_birth: string;
   gender: 'male' | 'female' | 'other';
   program_id: string | null;
-  department_id: string;
   email: string;
   phone: string | null;
   is_active: boolean;
@@ -28,7 +27,6 @@ export interface PersonDraft {
   date_of_birth: string;
   gender: 'male' | 'female' | 'other' | '';
   program_id: string;
-  department_id: string;
   email: string;
   phone: string;
   is_active: boolean;
@@ -36,12 +34,12 @@ export interface PersonDraft {
 
 export const emptyDraft: PersonDraft = {
   kind: 'student', gr_number: '', full_name: '', date_of_birth: '', gender: '',
-  program_id: '', department_id: '', email: '', phone: '', is_active: true,
+  program_id: '', email: '', phone: '', is_active: true,
 };
 
 const draftFromRow = (p: PersonRow): PersonDraft => ({
   kind: p.kind, gr_number: p.gr_number, full_name: p.full_name, date_of_birth: p.date_of_birth, gender: p.gender,
-  program_id: p.program_id ?? '', department_id: p.department_id, email: p.email, phone: p.phone ?? '', is_active: p.is_active,
+  program_id: p.program_id ?? '', email: p.email, phone: p.phone ?? '', is_active: p.is_active,
 });
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -53,7 +51,6 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const programs = usePrograms();
-  const departments = useDepartments();
   const [d, setD] = useState<PersonDraft>(() => (person ? draftFromRow(person) : { ...emptyDraft, ...initial }));
   const [formError, setFormError] = useState<string | null>(null);
   const claimed = !!person?.claimed_by;
@@ -61,10 +58,6 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
   const programOptions = useMemo(
     () => (programs.data ?? []).filter((p) => p.is_active || p.id === d.program_id),
     [programs.data, d.program_id],
-  );
-  const departmentOptions = useMemo(
-    () => (departments.data ?? []).filter((p) => p.is_active || p.id === d.department_id),
-    [departments.data, d.department_id],
   );
 
   const save = useMutation({
@@ -76,7 +69,6 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
         date_of_birth: d.date_of_birth,
         gender: d.gender as 'male' | 'female' | 'other',
         program_id: d.kind === 'student' ? d.program_id : null,
-        department_id: d.department_id,
         email: d.email.trim().toLowerCase(),
         phone: d.phone.trim() || null,
         is_active: d.is_active,
@@ -97,7 +89,6 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
     if (!d.date_of_birth) return 'Enter the date of birth.';
     if (!d.gender) return 'Select the gender.';
     if (d.kind === 'student' && !d.program_id) return 'Select the program.';
-    if (!d.department_id) return 'Select the department.';
     if (!EMAIL.test(d.email.trim())) return 'Enter a valid email. The one-time code is sent here.';
     return null;
   }
@@ -164,12 +155,6 @@ export function PersonForm({ person, initial, onClose, onSaved }: {
               </select>
             </Field>
           )}
-          <Field label="Department">
-            <select className={inputCls} value={d.department_id} onChange={(e) => set('department_id', e.target.value)}>
-              <option value="">Select</option>
-              {departmentOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </Field>
           <Field label="Email" hint="The sign-up code and password reset go here.">
             <input type="email" className={inputCls} value={d.email} onChange={(e) => set('email', e.target.value)} />
           </Field>

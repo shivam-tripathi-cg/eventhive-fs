@@ -28,7 +28,6 @@ function Details({ p }: { p: Profile }) {
     ['Account type', cap(p.account_type)],
     ['GR number', p.gr_number],
     ['Program', p.program_name],
-    ['Department', p.department_name],
     ['Email', p.email],
     ['Phone', p.phone],
     ['Date of birth', p.date_of_birth ? dateOnly(p.date_of_birth) : null],
@@ -146,6 +145,7 @@ export function ProfilePage() {
   if (status === 'loading' || profileLoading) return <Loader text="Loading your profile…" />;
   if (status === 'out' || !profile || !userId || !authEmail) return <Navigate to="/login" />;
   const guest = profile.account_type === 'guest';
+  const unlisted = !guest && profile.registry_id === null;
 
   return (
     <div className="max-w-3xl w-full mx-auto px-4 py-8 space-y-6">
@@ -153,13 +153,14 @@ export function ProfilePage() {
         <h1 className="font-serif text-3xl font-bold">Your profile</h1>
         <p className="text-sm text-neutral-500 mt-1">{guest ? 'Guest account' : 'Details come from the university records.'}</p>
       </header>
+      {unlisted && <Alert kind="info">Your GR number is not on the university list yet, so these details are the ones you entered. An admin can check them. If something is wrong, send a correction request below.</Alert>}
       <Card title="Your details" note="These cannot be edited here. If something is wrong, send a correction request below.">
         <Details p={profile} />
       </Card>
       <Card title="Change password">
         <ChangePassword authEmail={authEmail} grOrEmail={profile.gr_number ? { gr: profile.gr_number } : { email: profile.email ?? undefined }} />
       </Card>
-      <Card title="Ask for a correction" note={guest ? 'An admin will update your details.' : 'The university records team will check and fix it.'}>
+      <Card title="Ask for a correction" note={guest || unlisted ? 'An admin will update your details.' : 'The university records team will check and fix it.'}>
         <Corrections userId={userId} />
       </Card>
     </div>

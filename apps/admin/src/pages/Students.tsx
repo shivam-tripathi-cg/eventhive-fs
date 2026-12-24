@@ -5,7 +5,7 @@ import { supabase } from '../supabase';
 import { Loader } from '../components/Loader';
 import { PersonForm, type PersonRow } from '../components/PersonForm';
 import { Chip, ErrorNote, Modal, PageHeader, ghostBtn, inputCls, primaryBtn, selectCls } from '../components/ui';
-import { friendlyError, useDepartments, useHasPermission, usePrograms } from '../lib';
+import { friendlyError, useHasPermission, usePrograms } from '../lib';
 
 const PAGE_SIZE = 25;
 type KindFilter = 'all' | 'student' | 'faculty';
@@ -15,7 +15,6 @@ export function StudentsPage() {
   const allowed = useHasPermission('students.manage');
   const qc = useQueryClient();
   const programs = usePrograms();
-  const departments = useDepartments();
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -31,7 +30,7 @@ export function StudentsPage() {
     queryFn: async () => {
       let query = supabase
         .from('registry_people')
-        .select('id, gr_number, kind, full_name, date_of_birth, gender, program_id, department_id, email, phone, is_active, claimed_by', { count: 'exact' })
+        .select('id, gr_number, kind, full_name, date_of_birth, gender, program_id, email, phone, is_active, claimed_by', { count: 'exact' })
         .order('gr_number')
         .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
       if (q) query = query.or(`gr_number.ilike.%${q}%,full_name.ilike.%${q}%,email.ilike.%${q}%`);
@@ -46,7 +45,6 @@ export function StudentsPage() {
   });
 
   const programName = useMemo(() => new Map((programs.data ?? []).map((p) => [p.id, p.name])), [programs.data]);
-  const departmentName = useMemo(() => new Map((departments.data ?? []).map((p) => [p.id, p.name])), [departments.data]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['registry'] });
 
   const toggleActive = useMutation({
@@ -107,7 +105,7 @@ export function StudentsPage() {
               <tr>
                 <th className="px-4 py-3 font-semibold">GR number</th>
                 <th className="px-3 font-semibold">Name</th>
-                <th className="px-3 font-semibold">Program / Department</th>
+                <th className="px-3 font-semibold">Program</th>
                 <th className="px-3 font-semibold">Email</th>
                 <th className="px-3 font-semibold">Status</th>
                 <th className="px-4 font-semibold text-right">Actions</th>
@@ -121,10 +119,7 @@ export function StudentsPage() {
                     <div className="font-semibold">{p.full_name}</div>
                     <div className="text-xs text-neutral-500 capitalize">{p.kind}</div>
                   </td>
-                  <td className="px-3">
-                    <div>{p.program_id ? programName.get(p.program_id) : '—'}</div>
-                    <div className="text-xs text-neutral-500">{departmentName.get(p.department_id)}</div>
-                  </td>
+                  <td className="px-3">{p.program_id ? programName.get(p.program_id) : '—'}</td>
                   <td className="px-3 text-neutral-600">{p.email}</td>
                   <td className="px-3">{statusChip(p)}</td>
                   <td className="px-4">

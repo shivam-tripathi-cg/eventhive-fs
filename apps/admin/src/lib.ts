@@ -5,14 +5,13 @@ import { useAuth } from './auth';
 
 export type ListRow = { id: string; name: string; sort: number; is_active: boolean };
 
-async function fetchList(table: 'programs' | 'departments'): Promise<ListRow[]> {
-  const { data, error } = await supabase.from(table).select('id, name, sort, is_active').order('sort').order('name');
+async function fetchPrograms(): Promise<ListRow[]> {
+  const { data, error } = await supabase.from('programs').select('id, name, sort, is_active').order('sort').order('name');
   if (error) throw error;
   return data;
 }
 
-export const usePrograms = () => useQuery({ queryKey: ['list', 'programs'], queryFn: () => fetchList('programs') });
-export const useDepartments = () => useQuery({ queryKey: ['list', 'departments'], queryFn: () => fetchList('departments') });
+export const usePrograms = () => useQuery({ queryKey: ['list', 'programs'], queryFn: fetchPrograms });
 
 /** Hides screens the person has no permission for. The database enforces this again on every request. */
 export function useHasPermission(permission: string): boolean {
