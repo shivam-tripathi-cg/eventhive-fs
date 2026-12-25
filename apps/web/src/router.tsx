@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router';
 import { Layout } from './components/Layout';
 import { Home } from './Home';
+import { EventPage, ExplorePage } from './pages/Events';
 import { CreateAccountPage } from './pages/CreateAccount';
 import { ForgotPage } from './pages/Forgot';
 import { GuestSignupPage } from './pages/GuestSignup';
@@ -21,6 +22,8 @@ function NotFound() {
 
 const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
+const exploreRoute = createRoute({ getParentRoute: () => rootRoute, path: '/explore', component: ExplorePage });
+const eventRoute = createRoute({ getParentRoute: () => rootRoute, path: '/events/$slug', component: EventPage });
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage });
 const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage });
 const guestRoute = createRoute({ getParentRoute: () => rootRoute, path: '/guest-signup', component: GuestSignupPage });
@@ -40,7 +43,7 @@ const createAccountRoute = createRoute({
 });
 const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfilePage });
 
-const routeTree = rootRoute.addChildren([homeRoute, loginRoute, signupRoute, guestRoute, forgotRoute, verificationRoute, createAccountRoute, profileRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, exploreRoute, eventRoute, loginRoute, signupRoute, guestRoute, forgotRoute, verificationRoute, createAccountRoute, profileRoute]);
 
 export const router = createRouter({ routeTree });
 
