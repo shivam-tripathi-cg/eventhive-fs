@@ -6,6 +6,7 @@ import { supabase } from '../supabase';
 import { Loader } from '../components/Loader';
 import { Chip, ErrorNote, Field, Modal, PageHeader, ghostBtn, inputCls, primaryBtn } from '../components/ui';
 import { friendlyError, useHasPermission } from '../lib';
+import { EventContent } from './EventContent';
 
 // created_by / updated_by are not readable, so columns are always listed.
 const COLS = 'id, slug, title, tagline, summary, category_id, event_type, status, starts_at, ends_at, registration_opens_at, registration_closes_at, venue, address, map_url, card_image_url, banner_url, organizer, updated_at';
@@ -24,7 +25,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').repla
 const isDate = (k: string) => DATES.some(([d]) => d === k);
 
 /** Shrinks the picture in the browser (max 1600px, WebP) before upload, to save storage. */
-async function upload(file: File): Promise<string> {
+export async function upload(file: File): Promise<string> {
   const img = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / img.width);
   const canvas = document.createElement('canvas');
@@ -124,6 +125,7 @@ function Editor({ event, onClose }: { event: Form; onClose: () => void }) {
 export function EventsPage() {
   const allowed = useHasPermission('events.manage');
   const [editing, setEditing] = useState<Form | null>(null);
+  const [content, setContent] = useState<Record<string, string | null> | null>(null);
   const events = useQuery({
     queryKey: ['events'],
     enabled: allowed,
@@ -151,10 +153,12 @@ export function EventsPage() {
               <p className="text-xs text-neutral-500">{e.starts_at ? `${toIst(e.starts_at).replace('T', ' ')} IST` : 'Date not set'}</p>
             </div>
             <Chip tone={e.status === 'published' ? 'green' : e.status === 'cancelled' ? 'red' : 'grey'}>{e.status}</Chip>
+            <button className={ghostBtn} onClick={() => setContent(e)}>Content</button>
             <button className={ghostBtn} onClick={() => open(e)}>Edit</button>
           </li>
         ))}
       </ul>
+      {content && <EventContent id={content.id!} title={content.title!} published={content.status === 'published'} onClose={() => setContent(null)} />}
       {editing && <Editor event={editing} onClose={() => setEditing(null)} />}
     </div>
   );
