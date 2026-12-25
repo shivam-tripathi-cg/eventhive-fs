@@ -1,22 +1,37 @@
+import { Link } from '@tanstack/react-router';
 import { usePublicSettings } from './settings';
+import { EventCard, useEvents } from './pages/Events';
 
 export function Home() {
   const q = usePublicSettings();
   const s = q.data;
+  const events = useEvents().data;
+  const featured = events?.featured;
+  const upcoming = events?.events.filter((e) => Date.parse(e.ends_at ?? '') >= Date.now()).slice(0, 6) ?? [];
 
   return (
-    <div className="flex-1 flex items-center justify-center px-6 text-center py-16">
-      <div>
-        {q.isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
-        {q.error && <p role="alert" className="text-sm text-rose-700">Could not load the site. Please refresh.</p>}
-        {s && (
-          <>
-            <h1 className="font-serif text-5xl sm:text-6xl font-bold tracking-tight">{s.brand_name}</h1>
-            {s.tagline && <p className="mt-4 font-serif italic text-xl sm:text-2xl text-gold-900">{s.tagline}</p>}
-            {s.university_name && <p className="mt-6 text-sm text-neutral-500">{s.university_name}</p>}
-          </>
-        )}
-      </div>
+    <div className="w-full max-w-6xl mx-auto px-4 py-12 space-y-10 text-center">
+      {q.isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
+      {q.error && <p role="alert" className="text-sm text-rose-700">Could not load the site. Please refresh.</p>}
+      {s && (
+        <div>
+          <h1 className="font-serif text-5xl sm:text-6xl font-bold tracking-tight">{s.brand_name}</h1>
+          {s.tagline && <p className="mt-4 font-serif italic text-xl sm:text-2xl text-gold-900">{s.tagline}</p>}
+          <Link to="/explore" className="inline-block mt-6 px-6 py-3 rounded-full bg-gold-gradient text-white font-bold text-sm shadow-gold-glow">Explore events</Link>
+        </div>
+      )}
+      {featured && (
+        <Link to="/events/$slug" params={{ slug: featured.slug }} className="block rounded-3xl border border-line overflow-hidden text-left shadow-xl">
+          {featured.banner_url && <img src={featured.banner_url} alt="" className="w-full max-h-96 object-cover" />}
+          <div className="p-6">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-gold-700">Trending now</p>
+            <h2 className="font-serif text-3xl font-bold">{featured.title}</h2>
+            <p className="text-sm text-neutral-600">{featured.featured_headline ?? featured.summary}</p>
+            <ul className="mt-2 flex flex-wrap gap-2">{featured.key_features.map((f) => <li key={f} className="text-xs rounded-full border border-line px-3 py-1">{f}</li>)}</ul>
+          </div>
+        </Link>
+      )}
+      {upcoming.length > 0 && <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{upcoming.map((e) => <EventCard key={e.id} e={e} />)}</div>}
     </div>
   );
 }

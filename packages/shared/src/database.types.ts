@@ -68,6 +68,12 @@ export type Database = {
         Update: { kind?: string; url?: string; caption?: string | null; sort?: number; };
         Relationships: [];
       };
+      wishlist: {
+        Row: { user_id: string; event_id: string; created_at: string };
+        Insert: { event_id: string };
+        Update: { event_id?: string };
+        Relationships: [];
+      };
       event_categories: {
         Row: { id: string; name: string; sort: number; is_active: boolean };
         Insert: { name: string; sort?: number; is_active?: boolean };

@@ -87,6 +87,7 @@ export function Layout() {
 
           <nav className="hidden md:flex items-center gap-1.5" aria-label="Main">
             <Link to="/" activeOptions={{ exact: true }} className={`${link} text-[#2d2d34] hover:text-gold-700 hover:bg-[#f4f3ef]`} activeProps={{ className: `${link} bg-gold-gradient text-white shadow-gold-glow` }}>Home</Link>
+            <Link to="/explore" className={`${link} text-[#2d2d34] hover:text-gold-700 hover:bg-[#f4f3ef]`} activeProps={{ className: `${link} bg-gold-gradient text-white shadow-gold-glow` }}>Explore</Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -99,6 +100,7 @@ export function Layout() {
         {menu && (
           <div className="md:hidden border-t border-line/80 bg-white/95 px-4 pt-3 pb-5 space-y-1.5">
             <Link to="/" onClick={() => setMenu(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-[#2d2d34] hover:bg-[#f4f3ef]">Home</Link>
+            <Link to="/explore" onClick={() => setMenu(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-[#2d2d34] hover:bg-[#f4f3ef]">Explore</Link>
           </div>
         )}
       </header>
