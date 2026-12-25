@@ -45,9 +45,27 @@ export type Database = {
         Relationships: [];
       };
       events: {
-        Row: { id: string; slug: string; title: string; tagline: string | null; summary: string | null; category_id: string | null; event_type: string | null; status: string; starts_at: string | null; ends_at: string | null; registration_opens_at: string | null; registration_closes_at: string | null; venue: string | null; address: string | null; map_url: string | null; card_image_url: string | null; banner_url: string | null; organizer: string | null; updated_at: string };
-        Insert: { slug: string; title: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; };
-        Update: { slug?: string; title?: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; };
+        Row: { id: string; slug: string; title: string; tagline: string | null; summary: string | null; category_id: string | null; event_type: string | null; status: string; starts_at: string | null; ends_at: string | null; registration_opens_at: string | null; registration_closes_at: string | null; venue: string | null; address: string | null; map_url: string | null; card_image_url: string | null; banner_url: string | null; organizer: string | null; featured_headline: string | null; key_features: string[]; updated_at: string };
+        Insert: { slug: string; title: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; featured_headline?: string | null; key_features?: string[] };
+        Update: { slug?: string; title?: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; featured_headline?: string | null; key_features?: string[] };
+        Relationships: [];
+      };
+      event_sections: {
+        Row: { id: string; event_id: string; kind: string; title: string | null; body: string | null; items: Json; sort: number; };
+        Insert: { event_id: string; kind?: string; title?: string | null; body?: string | null; items?: Json; sort?: number; };
+        Update: { kind?: string; title?: string | null; body?: string | null; items?: Json; sort?: number; };
+        Relationships: [];
+      };
+      event_people: {
+        Row: { id: string; event_id: string; name: string; role: string | null; photo_url: string | null; sort: number; };
+        Insert: { event_id: string; name?: string; role?: string | null; photo_url?: string | null; sort?: number; };
+        Update: { name?: string; role?: string | null; photo_url?: string | null; sort?: number; };
+        Relationships: [];
+      };
+      event_media: {
+        Row: { id: string; event_id: string; kind: string; url: string; caption: string | null; sort: number; };
+        Insert: { event_id: string; kind?: string; url?: string; caption?: string | null; sort?: number; };
+        Update: { kind?: string; url?: string; caption?: string | null; sort?: number; };
         Relationships: [];
       };
       event_categories: {
