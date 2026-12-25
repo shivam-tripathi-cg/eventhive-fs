@@ -1,10 +1,11 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import { GraduationCap, LayoutDashboard, ListChecks, LogOut, Settings, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { GraduationCap, CalendarDays, LayoutDashboard, ListChecks, LogOut, Settings, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Brand } from './Brand';
 
 const nav = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, perm: null },
+  { to: '/events', label: 'Events', icon: CalendarDays, perm: 'events.manage' },
   { to: '/students', label: 'Students', icon: GraduationCap, perm: 'students.manage' },
   { to: '/requests', label: 'Requests', icon: UserCheck, perm: 'students.manage' },
   { to: '/users', label: 'Users', icon: Users, perm: 'users.manage' },

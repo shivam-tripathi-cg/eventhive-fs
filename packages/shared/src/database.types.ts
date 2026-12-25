@@ -44,6 +44,18 @@ export type Database = {
         Update: { value?: Json; is_public?: boolean; description?: string | null };
         Relationships: [];
       };
+      events: {
+        Row: { id: string; slug: string; title: string; tagline: string | null; summary: string | null; category_id: string | null; event_type: string | null; status: string; starts_at: string | null; ends_at: string | null; registration_opens_at: string | null; registration_closes_at: string | null; venue: string | null; address: string | null; map_url: string | null; card_image_url: string | null; banner_url: string | null; organizer: string | null; updated_at: string };
+        Insert: { slug: string; title: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; };
+        Update: { slug?: string; title?: string; tagline?: string | null; summary?: string | null; category_id?: string | null; event_type?: string | null; status?: string; starts_at?: string | null; ends_at?: string | null; registration_opens_at?: string | null; registration_closes_at?: string | null; venue?: string | null; address?: string | null; map_url?: string | null; card_image_url?: string | null; banner_url?: string | null; organizer?: string | null; };
+        Relationships: [];
+      };
+      event_categories: {
+        Row: { id: string; name: string; sort: number; is_active: boolean };
+        Insert: { name: string; sort?: number; is_active?: boolean };
+        Update: { name?: string; sort?: number; is_active?: boolean };
+        Relationships: [];
+      };
       programs: {
         Row: { id: string; name: string; sort: number; is_active: boolean; created_at: string };
         Insert: { name: string; sort?: number; is_active?: boolean };
