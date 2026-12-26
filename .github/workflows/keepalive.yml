@@ -1,5 +1,6 @@
 # Free Supabase projects pause after about a week without activity.
-# This pings each project every 3 days. Add the repository secrets listed in docs/SETUP.md.
+# Every 3 days this sends each project a request that reaches the database.
+# A missing secret fails the run on purpose, so it can never look green while doing nothing.
 name: Keep Supabase awake
 on:
   schedule:
@@ -8,17 +9,25 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    env:
-      DEV_URL: ${{ secrets.DEV_SUPABASE_URL }}
-      DEV_KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
-      PROD_URL: ${{ secrets.PROD_SUPABASE_URL }}
-      PROD_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
     steps:
       - name: Ping dev
-        if: env.DEV_URL != ''
+        env:
+          URL: ${{ secrets.DEV_SUPABASE_URL }}
+          KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
         run: |
-          curl -fsS -o /dev/null "$DEV_URL/rest/v1/" -H "apikey: $DEV_KEY"
+          test -n "$URL" -a -n "$KEY" || { echo "::error::DEV secrets are missing"; exit 1; }
+          curl -fsS -o /dev/null "$URL/rest/v1/site_settings?select=key&limit=1" -H "apikey: $KEY"
       - name: Ping prod
-        if: env.PROD_URL != ''
+        if: always()
+        env:
+          URL: ${{ secrets.PROD_SUPABASE_URL }}
+          KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
         run: |
-          curl -fsS -o /dev/null "$PROD_URL/rest/v1/" -H "apikey: $PROD_KEY"
+          test -n "$URL" -a -n "$KEY" || { echo "::error::PROD secrets are missing"; exit 1; }
+          # PROD has no tables yet: a wrong login makes Auth look in the database. Expect 400.
+          # Once PROD is set up, use the same table request as DEV.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$URL/auth/v1/token?grant_type=password" \
+            -H "apikey: $KEY" -H 'Content-Type: application/json' \
+            -d '{"email":"keepalive@example.invalid","password":"not-a-real-password"}')
+          echo "Auth answered $code"
+          test "$code" = 400
