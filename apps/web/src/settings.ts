@@ -7,6 +7,7 @@ export interface PublicSettings {
   tagline: string;
   logo_url: string | null;
   support_email: string | null;
+  steps: string[];
   helpline: string | null;
 }
 
@@ -28,6 +29,7 @@ export function usePublicSettings() {
         logo_url: optStr(m.get('logo_url')),
         support_email: optStr(m.get('support_email')),
         helpline: optStr(m.get('helpline')),
+        steps: ['home_step_1', 'home_step_2', 'home_step_3'].map((k) => str(m.get(k), '')).filter(Boolean),
       };
     },
   });
