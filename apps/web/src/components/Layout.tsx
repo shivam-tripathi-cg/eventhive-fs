@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { ChevronDown, LogIn, LogOut, Menu, User, X } from 'lucide-react';
 import { usePublicSettings } from '../settings';
 import { useSession } from '../session';
+import { useEvents } from '../pages/Events';
 
 const initials = (name: string) => name.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 
@@ -65,6 +66,7 @@ function AccountMenu() {
 export function Layout() {
   const s = usePublicSettings().data;
   const [menu, setMenu] = useState(false);
+  const featured = useEvents().data?.featured;
   const link = 'px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full transition-all';
 
   return (
@@ -88,6 +90,7 @@ export function Layout() {
           <nav className="hidden md:flex items-center gap-1.5" aria-label="Main">
             <Link to="/" activeOptions={{ exact: true }} className={`${link} text-[#2d2d34] hover:text-gold-700 hover:bg-[#f4f3ef]`} activeProps={{ className: `${link} bg-gold-gradient text-white shadow-gold-glow` }}>Home</Link>
             <Link to="/explore" className={`${link} text-[#2d2d34] hover:text-gold-700 hover:bg-[#f4f3ef]`} activeProps={{ className: `${link} bg-gold-gradient text-white shadow-gold-glow` }}>Explore</Link>
+            {featured && <Link to="/events/$slug" params={{ slug: featured.slug }} className={`${link} text-gold-700 hover:bg-[#f4f3ef]`}>Trending</Link>}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -101,6 +104,7 @@ export function Layout() {
           <div className="md:hidden border-t border-line/80 bg-white/95 px-4 pt-3 pb-5 space-y-1.5">
             <Link to="/" onClick={() => setMenu(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-[#2d2d34] hover:bg-[#f4f3ef]">Home</Link>
             <Link to="/explore" onClick={() => setMenu(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-[#2d2d34] hover:bg-[#f4f3ef]">Explore</Link>
+            {featured && <Link to="/events/$slug" params={{ slug: featured.slug }} onClick={() => setMenu(false)} className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-gold-700">Trending</Link>}
           </div>
         )}
       </header>

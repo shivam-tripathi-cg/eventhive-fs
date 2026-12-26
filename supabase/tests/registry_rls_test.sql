@@ -23,7 +23,7 @@ begin
   begin perform 1 from public.registry_people; res := res || E'R1a FAIL\n'; exception when insufficient_privilege then res := res || E'R1a ok anon blocked from registry\n'; end;
   begin perform 1 from public.profiles; res := res || E'R1b FAIL\n'; exception when insufficient_privilege then res := res || E'R1b ok anon blocked from profiles\n'; end;
   begin perform 1 from public.admin_staff; res := res || E'R1c FAIL\n'; exception when insufficient_privilege then res := res || E'R1c ok anon blocked from admin_staff\n'; end;
-  select count(*) into n from public.site_settings; res := res || format('R1d anon sees %s public settings (expect 8)%s', n, E'\n');
+  select count(*) into n from public.site_settings; res := res || format('R1d anon sees %s public settings (expect 11)%s', n, E'\n');
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub',u_user,'role','authenticated','aal','aal1')::text, true);

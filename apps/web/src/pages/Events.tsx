@@ -52,19 +52,34 @@ function useWishlist() {
 export function EventCard({ e }: { e: EventRow }) {
   const { saved, toggle } = useWishlist();
   const on = saved.includes(e.id);
+  const [open, setOpen] = useState(false);
   return (
     <article className="relative rounded-3xl border border-line bg-white overflow-hidden shadow-sm hover:shadow-xl transition-all text-left">
       <button onClick={() => void toggle(e.id)} aria-label={on ? 'Remove from saved' : 'Save event'} aria-pressed={on} className="absolute right-3 top-3 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center">
         <Heart className={`w-4 h-4 ${on ? 'fill-rose-500 text-rose-500' : ''}`} />
       </button>
-      <Link to="/events/$slug" params={{ slug: e.slug }} className="block">
+      <button type="button" onClick={() => setOpen(true)} className="block w-full text-left">
         {e.card_image_url ? <img src={e.card_image_url} alt="" loading="lazy" className="h-44 w-full object-cover" /> : <div className="h-44 bg-gold-gradient" />}
         <div className="p-4 space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-gold-700">{Date.parse(e.ends_at ?? '') < Date.now() ? 'Concluded' : ist(e.starts_at)}</p>
           <h3 className="font-serif text-lg font-bold">{e.title}</h3>
           <p className="text-xs text-neutral-500 flex items-center gap-1"><MapPin className="w-3 h-3" />{e.venue}</p>
         </div>
-      </Link>
+      </button>
+      {open && (
+        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(false)} className="w-[min(92vw,32rem)] rounded-3xl p-0 backdrop:bg-black/50">
+          {e.banner_url && <img src={e.banner_url} alt="" className="w-full max-h-56 object-cover" />}
+          <div className="p-5 space-y-2">
+            <h2 className="font-serif text-2xl font-bold">{e.title}</h2>
+            <p className="text-sm font-semibold">{ist(e.starts_at)} IST · {e.venue}</p>
+            <p className="text-sm text-neutral-600">{e.summary}</p>
+            <div className="flex gap-2 pt-2">
+              <Link to="/events/$slug" params={{ slug: e.slug }} className="px-4 py-2 rounded-full bg-gold-gradient text-white text-sm font-bold">Full details</Link>
+              <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-full border border-line text-sm font-bold">Close</button>
+            </div>
+          </div>
+        </dialog>
+      )}
     </article>
   );
 }
