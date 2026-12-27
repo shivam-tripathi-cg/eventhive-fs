@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { Heart, MapPin } from 'lucide-react';
@@ -19,7 +19,7 @@ export function useEvents() {
       const cats = await supabase.from('event_categories').select('id, name').order('sort');
       if (cats.error) throw cats.error;
       const setting = await supabase.from('site_settings').select('value').eq('key', 'featured_event_id').maybeSingle();
-      return { events: events.data, categories: cats.data, featured: events.data.find((e) => e.id === setting.data?.value) };
+      return { events: events.data, categories: cats.data.filter((c) => events.data.some((e) => e.category_id === c.id)), featured: events.data.find((e) => e.id === setting.data?.value && Date.parse(e.ends_at ?? '') > Date.now()) };
     },
   });
 }
@@ -40,11 +40,17 @@ function useWishlist() {
     },
   });
   const saved = profile ? list.data ?? [] : [];
+  const busy = useRef(false);
   const toggle = async (id: string) => {
+    // A second click while the first is still saving is ignored.
+    if (busy.current || status === 'loading') return;
     if (status === 'out') return void navigate({ to: '/login' });
+    busy.current = true;
     const { error } = saved.includes(id) ? await supabase.from('wishlist').delete().eq('event_id', id) : await supabase.from('wishlist').insert({ event_id: id });
-    if (error) window.alert('Could not update your saved events. Please try again.');
+    // 23505 = already saved, which is what was asked for.
+    if (error && error.code !== '23505') window.alert('Could not update your saved events. Please try again.');
     await qc.invalidateQueries({ queryKey: key });
+    busy.current = false;
   };
   return { saved, toggle };
 }
@@ -67,7 +73,7 @@ export function EventCard({ e }: { e: EventRow }) {
         </div>
       </button>
       {open && (
-        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(false)} className="w-[min(92vw,32rem)] rounded-3xl p-0 backdrop:bg-black/50">
+        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(false)} className="m-auto w-[min(92vw,32rem)] rounded-3xl p-0 backdrop:bg-black/50">
           {e.banner_url && <img src={e.banner_url} alt="" className="w-full max-h-56 object-cover" />}
           <div className="p-5 space-y-2">
             <h2 className="font-serif text-2xl font-bold">{e.title}</h2>
@@ -91,6 +97,10 @@ export function ExplorePage() {
   const [cat, setCat] = useState('');
   const list = (q.data?.events ?? []).filter((e) => (cat === 'saved' ? saved.includes(e.id) : !cat || e.category_id === cat)
     && `${e.title} ${e.venue} ${e.summary}`.toLowerCase().includes(text.trim().toLowerCase()));
+  // Coming events first (soonest on top), then concluded ones (latest on top).
+  const ended = (e: EventRow) => Date.parse(e.ends_at ?? '') < Date.now();
+  list.sort((a, b) => Number(ended(a)) - Number(ended(b))
+    || (Date.parse(a.starts_at ?? '') - Date.parse(b.starts_at ?? '')) * (ended(a) ? -1 : 1));
   return (
     <div className="w-full max-w-6xl mx-auto px-4 py-8 space-y-4">
       <h1 className="font-serif text-4xl font-bold">Explore events</h1>
