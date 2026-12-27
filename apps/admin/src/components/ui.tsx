@@ -28,8 +28,8 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'} max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-line`} onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'} max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-line`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-line sticky top-0 bg-white z-10">
           <h2 className="font-serif text-xl font-bold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg hover:bg-neutral-100"><X className="w-5 h-5" /></button>

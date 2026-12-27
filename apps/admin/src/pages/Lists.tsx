@@ -7,9 +7,9 @@ import { Loader } from '../components/Loader';
 import { Chip, ErrorNote, PageHeader, ghostBtn, inputCls, primaryBtn } from '../components/ui';
 import { friendlyError, useHasPermission, usePrograms, type ListRow } from '../lib';
 
-const table = 'programs';
+type ListTable = 'programs' | 'event_categories';
 
-function ListCard({ title, rows, loading }: { title: string; rows: ListRow[] | undefined; loading: boolean }) {
+export function ListCard({ table, title, rows, loading }: { table: ListTable; title: string; rows: ListRow[] | undefined; loading: boolean }) {
   const qc = useQueryClient();
   const [newName, setNewName] = useState('');
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -95,7 +95,7 @@ export function ListsPage() {
     <div className="space-y-5">
       <PageHeader title="Programs" subtitle="This list fills the program drop-downs for admins and for people creating their own account. Renaming updates every profile. Hide a program instead of deleting it." />
       <div className="max-w-xl">
-        <ListCard title="Programs" rows={programs.data} loading={programs.isLoading} />
+        <ListCard table="programs" title="Programs" rows={programs.data} loading={programs.isLoading} />
       </div>
     </div>
   );

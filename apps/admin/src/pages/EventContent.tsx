@@ -74,7 +74,7 @@ function ChildList({ table, eventId }: { table: Table; eventId: string }) {
     e.preventDefault();
     void run(async () => {
       const values: Row = Object.fromEntries(def.fields.map((d) => [d.key, (f[d.key] ?? '').trim() || null]));
-      values.sort = Number(f.sort) || 100;
+      values.sort = f.sort?.trim() ? Math.round(Number(f.sort)) : 100;
       if (table === 'event_sections') values.items = toItems(f.kind!, f.items ?? '');
       if (table === 'event_media' && f.kind === 'youtube' && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(f.url ?? '')) throw new Error('Paste a full https YouTube link.');
       const { error: err } = f.id

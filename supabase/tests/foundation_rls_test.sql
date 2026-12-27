@@ -18,7 +18,7 @@ begin
   -- T1 anonymous visitor
   set local role anon;
   select count(*) into n from public.site_settings;
-  res := res || format('T1  anon sees %s settings (expect 8 public)%s', n, E'\n');
+  res := res || format('T1  anon sees %s settings (expect 11 public)%s', n, E'\n');
   begin perform 1 from public.admin_staff; res := res || E'T1b FAIL anon read admin_staff\n';
   exception when insufficient_privilege then res := res || E'T1b ok anon blocked from admin_staff\n'; end;
   begin perform 1 from public.audit_log; res := res || E'T1c FAIL anon read audit_log\n';
@@ -31,7 +31,7 @@ begin
   set local role authenticated;
   select count(*) into n from public.admin_staff;   res := res || format('T2a user sees %s staff rows (expect 0)%s', n, E'\n');
   select count(*) into n from public.audit_log;     res := res || format('T2b user sees %s audit rows (expect 0)%s', n, E'\n');
-  select count(*) into n from public.site_settings; res := res || format('T2c user sees %s settings (expect 8)%s', n, E'\n');
+  select count(*) into n from public.site_settings; res := res || format('T2c user sees %s settings (expect 11)%s', n, E'\n');
   begin insert into public.site_settings(key,value) values ('hack','1'); res := res || E'T2d FAIL user inserted a setting\n';
   exception when insufficient_privilege then res := res || E'T2d ok user cannot insert settings\n'; end;
   j := public.my_admin_access(); res := res || format('T2e my_admin_access for user = %s%s', j, E'\n');

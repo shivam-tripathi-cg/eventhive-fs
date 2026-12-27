@@ -81,7 +81,7 @@ export function SettingsPage() {
       {q.isLoading && <Loader text="Loading settings…" />}
       {q.error && <p role="alert" className="text-sm text-rose-700">Could not load settings: {(q.error as Error).message}</p>}
       <div className="grid gap-3">
-        {q.data?.map((row) => <SettingRow key={`${row.key}:${settingToText(row.value)}`} row={row} />)}
+        {q.data?.filter((row) => row.key !== 'featured_event_id').map((row) => <SettingRow key={`${row.key}:${settingToText(row.value)}`} row={row} />)}
       </div>
     </div>
   );

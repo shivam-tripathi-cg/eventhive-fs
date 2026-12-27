@@ -11,6 +11,14 @@ async function fetchPrograms(): Promise<ListRow[]> {
   return data;
 }
 
+async function fetchCategories(): Promise<ListRow[]> {
+  const { data, error } = await supabase.from('event_categories').select('id, name, sort, is_active').order('sort').order('name');
+  if (error) throw error;
+  return data;
+}
+
+export const useCategories = () => useQuery({ queryKey: ['list', 'event_categories'], queryFn: fetchCategories });
+
 export const usePrograms = () => useQuery({ queryKey: ['list', 'programs'], queryFn: fetchPrograms });
 
 /** Hides screens the person has no permission for. The database enforces this again on every request. */
