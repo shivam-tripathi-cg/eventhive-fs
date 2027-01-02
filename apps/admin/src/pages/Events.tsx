@@ -2,12 +2,14 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
+import { fromIstInput, toIstInput } from '@eventhive/shared';
 import { supabase } from '../supabase';
 import { Loader } from '../components/Loader';
 import { Chip, ErrorNote, Field, Modal, PageHeader, ghostBtn, inputCls, primaryBtn } from '../components/ui';
 import { friendlyError, useCategories, useHasPermission } from '../lib';
 import { ListCard } from './Lists';
 import { EventContent } from './EventContent';
+import { EventRegistration } from './EventRegistration';
 
 // created_by / updated_by are not readable, so columns are always listed.
 const COLS = 'id, slug, title, tagline, summary, category_id, event_type, status, starts_at, ends_at, registration_opens_at, registration_closes_at, venue, address, map_url, card_image_url, banner_url, organizer, updated_at';
@@ -19,9 +21,6 @@ const KEYS = [...TEXT, ...DATES, ...IMAGES].map(([k]) => k as string).concat('su
 type Form = Record<string, string>;
 type Status = 'draft' | 'published' | 'cancelled';
 
-// All times on screen are IST, whatever the computer's time zone is.
-const toIst = (iso: string) => new Date(Date.parse(iso) + 19_800_000).toISOString().slice(0, 16);
-const fromIst = (v: string) => `${v}:00+05:30`;
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 const isDate = (k: string) => DATES.some(([d]) => d === k);
 
@@ -69,7 +68,7 @@ function Editor({ event, onClose }: { event: Form; onClose: () => void }) {
   const save = (status: Status) => run(async () => {
     const values = Object.fromEntries(KEYS.map((k) => {
       const v = (f[k] ?? '').trim();
-      return [k, v ? (isDate(k) ? fromIst(v) : v) : null];
+      return [k, v ? (isDate(k) ? fromIstInput(v) : v) : null];
     }));
     const row = { ...values, title: f.title?.trim() ?? '', slug: f.slug || slugify(f.title ?? ''), status };
     const query = f.id ? supabase.from('events').update(row).eq('id', f.id) : supabase.from('events').insert(row);
@@ -129,6 +128,7 @@ export function EventsPage() {
   const allowed = useHasPermission('events.manage');
   const [editing, setEditing] = useState<Form | null>(null);
   const [content, setContent] = useState<Record<string, string | null> | null>(null);
+  const [registration, setRegistration] = useState<{ id: string; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
   const categories = useCategories();
   const events = useQuery({
@@ -142,7 +142,7 @@ export function EventsPage() {
   });
   if (!allowed) return <ErrorNote>You do not have permission to manage events.</ErrorNote>;
   const open = (row: Record<string, string | null>) =>
-    setEditing(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && isDate(k) ? toIst(v) : v ?? ''])));
+    setEditing(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && isDate(k) ? toIstInput(v) : v ?? ''])));
 
   return (
     <div className="space-y-5">
@@ -152,12 +152,13 @@ export function EventsPage() {
       {events.data?.length === 0 && <p className="text-sm text-neutral-500">No events yet.</p>}
       <ul className="divide-y divide-neutral-100 rounded-2xl border border-line bg-white">
         {events.data?.map((e) => (
-          <li key={e.id} className="flex items-center gap-3 p-4">
-            <div className="min-w-0 flex-1">
+          <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-[12rem] flex-1">
               <p className="truncate font-semibold">{e.title}</p>
-              <p className="text-xs text-neutral-500">{e.starts_at ? `${toIst(e.starts_at).replace('T', ' ')} IST` : 'Date not set'}</p>
+              <p className="text-xs text-neutral-500">{e.starts_at ? `${toIstInput(e.starts_at).replace('T', ' ')} IST` : 'Date not set'}</p>
             </div>
             <Chip tone={e.status === 'published' ? 'green' : e.status === 'cancelled' ? 'red' : 'grey'}>{e.status}</Chip>
+            <button className={ghostBtn} onClick={() => setRegistration({ id: e.id!, title: e.title! })}>Registration</button>
             <button className={ghostBtn} onClick={() => setContent(e)}>Content</button>
             <button className={ghostBtn} onClick={() => open(e)}>Edit</button>
           </li>
@@ -169,6 +170,7 @@ export function EventsPage() {
         </Modal>
       )}
       {content && <EventContent id={content.id!} title={content.title!} published={content.status === 'published' && Date.parse(content.ends_at ?? '') > Date.now()} onClose={() => setContent(null)} />}
+      {registration && <EventRegistration id={registration.id} title={registration.title} onClose={() => setRegistration(null)} />}
       {editing && <Editor event={editing} onClose={() => setEditing(null)} />}
     </div>
   );

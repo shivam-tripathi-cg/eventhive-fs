@@ -1,4 +1,4 @@
-// Hand-written for the tables that exist so far. Regenerate with the Supabase CLI once more tables exist:
+// Hand-written to match the migrations. To compare with the live schema:
 //   npx supabase gen types typescript --project-id <ref> > packages/shared/src/database.types.ts
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -66,6 +66,37 @@ export type Database = {
         Row: { id: string; event_id: string; kind: string; url: string; caption: string | null; sort: number; };
         Insert: { event_id: string; kind?: string; url?: string; caption?: string | null; sort?: number; };
         Update: { kind?: string; url?: string; caption?: string | null; sort?: number; };
+        Relationships: [];
+      };
+      event_registration: {
+        Row: { event_id: string; mode: 'info' | 'pass' | 'form' | 'external'; external_url: string | null; allow_students: boolean; allow_faculty: boolean; allow_guests: boolean; allow_self_entered: boolean; capacity: number | null; capacity_unit: 'person' | 'team'; waitlist_enabled: boolean; team_enabled: boolean; team_min: number; team_max: number; cancel_until: string | null; hold_hours: number | null; updated_at: string };
+        Insert: { event_id: string; mode?: 'info' | 'pass' | 'form' | 'external'; external_url?: string | null; allow_students?: boolean; allow_faculty?: boolean; allow_guests?: boolean; allow_self_entered?: boolean; capacity?: number | null; capacity_unit?: 'person' | 'team'; waitlist_enabled?: boolean; team_enabled?: boolean; team_min?: number; team_max?: number; cancel_until?: string | null; hold_hours?: number | null };
+        Update: { event_id?: string; mode?: 'info' | 'pass' | 'form' | 'external'; external_url?: string | null; allow_students?: boolean; allow_faculty?: boolean; allow_guests?: boolean; allow_self_entered?: boolean; capacity?: number | null; capacity_unit?: 'person' | 'team'; waitlist_enabled?: boolean; team_enabled?: boolean; team_min?: number; team_max?: number; cancel_until?: string | null; hold_hours?: number | null };
+        Relationships: [];
+      };
+      pass_tiers: {
+        Row: { id: string; event_id: string; name: string; benefits: string[]; price_inr: number; is_active: boolean; sort: number };
+        Insert: { event_id: string; name: string; benefits?: string[]; price_inr?: number; is_active?: boolean; sort?: number };
+        Update: { name?: string; benefits?: string[]; price_inr?: number; is_active?: boolean; sort?: number };
+        Relationships: [];
+      };
+      event_form_fields: {
+        Row: { id: string; event_id: string; label: string; field_type: 'text' | 'textarea' | 'number' | 'dropdown' | 'radio' | 'checkbox'; help_text: string | null; options: string[]; is_required: boolean; is_active: boolean; sort: number };
+        Insert: { event_id: string; label: string; field_type: 'text' | 'textarea' | 'number' | 'dropdown' | 'radio' | 'checkbox'; help_text?: string | null; options?: string[]; is_required?: boolean; is_active?: boolean; sort?: number };
+        Update: { label?: string; field_type?: 'text' | 'textarea' | 'number' | 'dropdown' | 'radio' | 'checkbox'; help_text?: string | null; options?: string[]; is_required?: boolean; is_active?: boolean; sort?: number };
+        Relationships: [];
+      };
+      // Written only by database functions.
+      registrations: {
+        Row: { id: string; code: string; queue_no: number; event_id: string; user_id: string | null; status: 'confirmed' | 'waitlisted' | 'payment_pending' | 'cancelled' | 'expired'; tier_id: string | null; tier_name: string | null; amount_inr: number; team_name: string | null; party_size: number; answers: Json; attendee_name: string; attendee_email: string | null; attendee_phone: string | null; account_type: 'student' | 'faculty' | 'guest'; gr_number: string | null; gender: string | null; program_name: string | null; self_entered: boolean; hold_expires_at: string | null; ended_reason: string | null; ended_at: string | null; created_at: string; updated_at: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      registration_members: {
+        Row: { id: string; registration_id: string; position: number; full_name: string; phone: string; gr_number: string | null };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       wishlist: {
@@ -203,6 +234,11 @@ export type Database = {
       transfer_super_admin: { Args: { new_super_admin: string }; Returns: undefined };
       set_account_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
       remove_unlisted_account: { Args: { p_user_id: string }; Returns: undefined };
+      register_for_event: { Args: { p_event_id: string; p_tier_id?: string | null; p_answers?: Json; p_team_name?: string | null; p_members?: Json }; Returns: Json };
+      cancel_registration: { Args: { p_registration_id: string }; Returns: Json };
+      my_registrations: { Args: Record<PropertyKey, never>; Returns: Json };
+      event_availability: { Args: { p_event_ids: string[] }; Returns: { event_id: string; capacity: number | null; capacity_unit: 'person' | 'team'; seats_left: number | null; attending: number; waiting: number }[] };
+      admin_cancel_registration: { Args: { p_registration_id: string; p_reason?: string | null }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
