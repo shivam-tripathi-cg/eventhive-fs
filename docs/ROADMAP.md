@@ -8,7 +8,7 @@
 | 2b | Sign up, login (GR + password), password reset, guest sign up, profile, user management | Done on dev; prod needs approval |
 | 3 | Events, media, featured event, public Home/Explore/details | Built on dev; browser check and design polish pending |
 | 4a | Registration database: who may register, teams, capacity, waiting list, form answers, holds, cancellation | Built on dev |
-| 4b | Admin: registration settings, pass levels, form builder | Planned |
+| 4b | Admin: registration settings, pass levels, form builder | Built on dev |
 | 4c | Website: Register button, form, "Registered" page, cancel | Planned |
 | 4d | Admin: registrations list and insights | Planned |
 | 4e | Media contributions and volunteer applications | Planned |

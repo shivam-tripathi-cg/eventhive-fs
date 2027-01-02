@@ -14,3 +14,8 @@ export function formatIST(input: string | number | Date, options?: Intl.DateTime
     ...options,
   }).format(d);
 }
+
+/** A stored time as the value of a datetime box showing IST, whatever the computer's time zone is. */
+export const toIstInput = (iso: string) => new Date(Date.parse(iso) + 19_800_000).toISOString().slice(0, 16);
+/** The value of a datetime box (IST) as a timestamp the database understands. */
+export const fromIstInput = (value: string) => `${value}:00+05:30`;
